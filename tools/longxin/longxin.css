@@ -1,0 +1,28 @@
+/* 关闭项同时在模板中移除，此处防止旧样式生成残留入口。 */
+.trp-language-switcher,.sg-chat,[data-sg-lang]{display:none!important}
+a[data-lx-incomplete]{cursor:default}
+.lx-form-status{margin-top:12px;font-size:14px;line-height:1.5}
+.lx-form-status[data-error="true"]{color:#b91c1c}
+.lx-pagination{display:flex;justify-content:center;gap:12px;margin:30px 0;align-items:center}
+.lx-pagination button{padding:8px 16px;min-height:44px;cursor:pointer}
+.lx-pagination button:disabled{opacity:.5;cursor:default}
+.longxin-detail>header{background:#111;position:relative!important}
+.longxin-detail-article{max-width:1200px;min-width:0;margin:auto;padding:64px 24px;overflow-wrap:anywhere}
+.longxin-detail-article>h1{font-size:clamp(28px,4vw,48px);margin-bottom:32px}
+.longxin-detail-article>img{max-width:100%;max-height:600px;object-fit:contain;margin-bottom:32px}
+.longxin-detail-article .post-content{margin-bottom:40px}
+.longxin-detail-article .post-content img,.longxin-detail-article .post-content iframe,.longxin-detail-article .post-content video{max-width:100%!important}
+.longxin-detail-article .post-content table{display:block;max-width:100%;overflow-x:auto}
+.longxin-detail-article .post-content pre{max-width:100%;overflow-x:auto}
+.longxin-detail-article .post-content .video-js,.longxin-detail-article .post-content .wp-video{max-width:100%!important}
+.longxin-detail-article video{max-width:100%;margin-bottom:32px}
+.longxin-product-section{max-width:1360px;margin:48px auto;padding:0 24px}
+.longxin-product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;padding:0;list-style:none}
+.longxin-product-grid .slider-product-card{height:100%;padding:24px;background:#f5f5f5}
+.longxin-product-grid img{max-width:100%;height:220px;object-fit:contain}
+[hidden]{display:none!important}
+@media(max-width:767px){
+  .max-width-720px{width:100%!important;max-width:100%!important}
+  #brxe-cearyv{min-width:0;max-width:100%}
+  #brxe-cearyv h1{overflow-wrap:anywhere}
+}

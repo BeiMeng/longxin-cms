@@ -1,0 +1,170 @@
+# GitHub 与 Dokploy 部署龙鑫站点
+
+## 部署方式
+
+以 `cms/` 为 Git 仓库根目录。GitHub 保存源码，Dokploy 通过仓库根目录的
+`Dockerfile` 构建本项目的镜像；站点数据通过服务器持久化目录单独迁移。
+当前方案适用于单台 Linux x64 服务器、一个应用副本、SQLite。
+不要直接使用官方 `sscms/core` 镜像：龙鑫模板依赖本项目扩展。
+
+现有站点位于 `artifacts/longxin-runtime/`，包含数据库、后台修改后的模板、
+上传文件和生成页面。它被 `.gitignore` 排除，这是预期行为。
+只拉取 GitHub 源码会得到一个待初始化的 CMS，不能代替迁移现有网站。
+
+## 1. 提交 GitHub
+
+先在 GitHub 创建一个空的私有仓库，不自动生成 README 或 LICENSE。
+在本地 PowerShell 执行（仓库 URL 替换为实际地址）：
+
+```powershell
+Set-Location D:\soft\huangzong\cms\cms
+git init -b main
+git add .
+git status --short
+git diff --cached --stat
+git diff --cached --name-only
+```
+
+核对暂存列表：不应包含 `artifacts/`、数据库、`local-admin.json`、
+运行时 `sscms.json`、`key-*.xml`、`.env`、日志、`bin/`、`obj/`、`node_modules/`。
+密钥还可能出现在源码或文档中，首次提交前也应检查这些文件。
+确认后执行：
+
+```powershell
+git commit -m "chore: 准备龙鑫站点容器部署"
+git remote add origin https://github.com/YOUR_ACCOUNT/YOUR_REPOSITORY.git
+git push -u origin main
+```
+
+GitHub HTTPS 登录使用 Git Credential Manager 或个人访问令牌，不能使用账号密码；
+不要将令牌写入 remote URL。此工作区原本没有 Git 元数据，上述操作将创建新历史。
+
+## 2. 迁移现有站点
+
+先在运行站点的终端按 Ctrl+C 停止本地服务，确认没有其他进程继续写入同一数据库。
+停机期间同时备份数据库和 `wwwroot`，避免复制出不一致的数据。
+若存在 SQLite 的 `-wal`、`-shm`、`-journal` 文件，先完成干净停机或使用 SQLite
+备份工具生成一致快照；不要直接忽略它们并打包活动数据库。
+
+```powershell
+Set-Location D:\soft\huangzong\cms\cms
+tar -czf artifacts/longxin-migration-private.tar.gz -C artifacts/longxin-runtime wwwroot database.sqlite sscms.json
+scp artifacts/longxin-migration-private.tar.gz root@YOUR_SERVER:/root/
+```
+
+该文件含管理员数据库及密钥，只通过 SSH 等私密方式传输，不上传 GitHub。
+迁移包保留后台账号、内容和询盘。前台审计可能留下 `SourcePage=/migration-audit`
+的测试询盘，正式上线前在后台核对清理。
+
+首次迁移到服务器的空目录（已有线上数据时不要重复覆盖）：
+
+```bash
+sudo install -d -m 700 /srv/longxin/import
+sudo install -d -m 755 /srv/longxin/wwwroot
+sudo install -d -m 700 /srv/longxin/config
+sudo tar -xzf /root/longxin-migration-private.tar.gz -C /srv/longxin/import
+sudo cp -a /srv/longxin/import/wwwroot/. /srv/longxin/wwwroot/
+sudo cp -n /srv/longxin/import/database.sqlite /srv/longxin/wwwroot/sitefiles/database.sqlite
+sudo cp -n /srv/longxin/import/sscms.json /srv/longxin/config/sscms.json
+sudo chmod 600 /srv/longxin/config/sscms.json
+```
+
+**数据库路径在容器内会改变**：本地是运行目录下的 `database.sqlite`；
+设置 `SSCMS_DATABASE_TYPE=SQLite` 后，代码固定使用
+`/app/wwwroot/sitefiles/database.sqlite`，即上面的迁移目标。
+这一模式下 `SSCMS_DATABASE_CONNECTION_STRING` 不能改写 SQLite 路径。
+源数据库会留在 `import/` 作为初始备份。
+
+## 3. 配置 Dokploy
+
+Dokploy 必须已安装在目标服务器。进入 `Git`，创建并安装 GitHub App，
+只授权目标仓库。创建项目和 `Application`，选择该仓库及 `main` 分支。
+
+| 配置 | 值 |
+| --- | --- |
+| Build Type | `Dockerfile` |
+| Dockerfile Path | `Dockerfile` |
+| Docker Context Path | `.` |
+| Docker Build Stage | 留空，默认使用最后阶段 `final` |
+| Replicas | `1` |
+| Update Config / Order | `stop-first` |
+
+这里的路径以“仅把内层 `cms/` 上传为仓库根目录”为前提。
+SQLite 和站点文件共用本机磁盘，更新时先停旧实例，避免两个实例同时生成页面。
+先关闭自动部署，首次迁移验收完成后再开启。
+
+在 `Environment` 设置运行时变量：
+
+```dotenv
+ASPNETCORE_ENVIRONMENT=Production
+ASPNETCORE_URLS=http://+:8080
+SSCMS_DATABASE_TYPE=SQLite
+SSCMS_SECURITY_KEY=REPLACE_WITH_EXISTING_SECURITY_KEY
+```
+
+将 `SSCMS_SECURITY_KEY` 替换为本地运行目录 `sscms.json` 中的 `SecurityKey`，
+通过本地编辑器查看后填入 Dokploy，不要发到聊天或提交 Git。
+迁移时保留原值，以便继续解密既有数据。不要在每次部署时随机生成新密钥。
+这些变量用于运行容器，不需要作为 Docker Build Arguments 传入镜像。
+
+在存储设置中添加两个 `Bind Mount`：
+
+| 服务器路径 | 容器路径 | 用途 |
+| --- | --- | --- |
+| `/srv/longxin/wwwroot` | `/app/wwwroot` | 数据库、模板、附件、生成页面 |
+| `/srv/longxin/config/sscms.json` | `/app/sscms.json` | CMS 系统配置，读写文件挂载 |
+
+必须先创建服务器上的配置文件，否则文件挂载可能被识别为目录。
+不要把整个 `/app` 挂载到宿主机，否则会遮住新镜像的程序集。
+当前镜像使用默认 root 身份启动；如果以后改为非 root，应同步调整目录权限。
+多节点环境必须固定到持有上述目录的节点；当前流程不适用于跨节点调度。
+
+在 `Domains` 添加域名，容器端口填写 **`8080`**，容器协议为 HTTP，
+DNS 指向服务器，外部 HTTPS 由 Dokploy/Traefik 提供。
+应用无需直接将 8080、80 或 443 发布到宿主机公网。
+
+配置完成再点击 Deploy。镜像启动会同步 `_wwwroot` 中的后台资源；
+业务模板来自迁移目录，源码镜像不包含龙鑫数据库和运行数据。
+
+## 4. 验收及后续更新
+
+- 查看构建与运行日志，确认监听 8080，且没有 SQLite 原生依赖加载错误。
+- 访问首页、产品列表、新闻、博客、下载中心和详情，检查图片、视频、附件。
+- 通过 `/ss-admin/` 使用原账号登录；若迁移现有站点却出现安装向导，先停服务，
+  检查数据库位置、挂载和环境变量，不要重新安装覆盖现有业务数据。
+- 检查后台站点地址是否仍指向本地，按域名调整并生成整站。
+- 在后台保存一条可核对的修改，再重新部署，确认内容和附件仍然保留。
+- 核对后台无测试账号或测试业务记录，按需修改管理员密码。
+
+当前代码将 ASP.NET Core DataProtection 密钥写入 `/app/key-*.xml`，
+本方案未持久化这些文件；容器替换后浏览器可能需要重新登录或刷新防伪令牌。
+`SSCMS_SECURITY_KEY` 和 CMS 账号、内容不因此丢失。
+
+验收后可启用 `main` 自动部署：推送源码会重新构建部署。
+后台更新的业务内容不会反向提交到 GitHub；固定业务 HTML 位于持久化目录
+`wwwroot/include/longxin-business/pages/`，应单独维护备份和发布。
+`tools/longxin/build.py` 仍依赖仓库外的原静态站点，不能只从这个源码仓库重建原始资料包。
+
+每次升级前停止应用并备份整个 `wwwroot` 与 `config`，再恢复应用。
+定期把备份复制到其他机器或对象存储；同盘备份不能防止服务器丢失。
+回退镜像不会回退数据库和模板，必要时应一起恢复升级前的数据备份。
+
+## 本地验证记录（2026-11-15）
+
+已执行 `docker build -t longxin-cms:dokploy-check .`，Linux x64 镜像构建成功。
+使用独立的 `artifacts/dokploy-smoke/` 副本，通过 SQLite backup API 生成一致数据库快照，
+没有让容器访问主站数据库。首页、后台入口、产品详情及安装状态接口均返回 200；
+数据库下载地址 `/sitefiles/database.sqlite` 返回 404。
+删除并重建容器后，首页仍返回 200，安装接口 `forbidden=true`，表明原数据库仍识别为已安装。
+验证范围为构建、容器启动及 HTTP 检查，未在真实服务器执行部署或修改域名。
+
+构建出现现有依赖警告：`MySqlConnector 2.3.7` 的 `NU1902`（GHSA-473q-m89c-ghf8），
+以及 NPOI 要求确认 OSMF EULA 的提示。构建未因此失败；正式上线前应评估依赖升级及许可条款，
+本次未自动接受许可或修改业务依赖。
+
+## 官方参考
+
+- [GitHub 连接](https://docs.dokploy.com/docs/core/github)
+- [Dockerfile 构建](https://docs.dokploy.com/docs/core/applications/build-type)
+- [应用高级设置](https://docs.dokploy.com/docs/core/applications/advanced)
+- [域名配置](https://docs.dokploy.com/docs/core/domains)

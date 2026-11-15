@@ -1,0 +1,113 @@
+# 龙鑫英文站点迁移与维护
+
+GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../../docker/DOKPLOY.md)。
+
+静态来源为 `sg-longxin-html-en-only`，运行于本项目扩展的 SSCMS / .NET 8，使用本地 SQLite。参考[官方企业站模板](https://github.com/siteserver/template-sandeep)的组织方式：固定页面布局、导航、页脚和公司介绍写入模板，日常更新的业务资料使用栏目与内容列表。
+
+## 后台维护范围
+
+内容管理下只有五类，每条记录代表一个完整的业务对象，不再把页面中的字句、按钮、图片拆成配置项。
+
+| 分类 | 原始数据 | 日常维护内容 |
+|---|---:|---|
+| 产品 | 44 | 型号、名称、图片、规格、分类、详情正文、视频及产品资料 |
+| 新闻 | 12 | 标题、封面、摘要、日期、正文、视频及附件 |
+| 博客 | 90 | 标题、封面、摘要、标签、正文、视频及附件 |
+| 客户案例 | 12 | 标题、封面、摘要、正文、视频及附件 |
+| 下载资料 | 5 | 资料名称、封面、分类、下载文件 |
+
+下载中心保持原站五个条目。管材目录等其他页面附件仍保留原文件和原有链接，不自动加入下载中心。
+
+新闻后台包含原列表 11 条及原首页独有的完整 METALEX 新闻，共 12 条；客户案例仍为 12 条。首页独有的 MACTECH 新闻、三维切管页面独有的两条推荐案例仍固化为普通 HTML。METALEX 现已进入新闻主列表，其首页推荐与详情从同一条后台记录读取。产品 44 个型号来自全站八个产品相关页面，博客 90 条来自原站完整索引，博客首页每页显示 12 条。后台新增并发布的内容自动加入对应主列表。
+
+询盘在原生「表单管理」中查看。八类原有表单继续保存提交内容，不发送邮件；PDF 直接下载；匿名请求无法读取询盘。
+
+表单名称按实际业务显示为：通用联系咨询、产品目录申请、需求咨询、激光焊接机询价、管材切割机选型询价、常见问题咨询、博客邮件订阅、板材切割机选型询价。内部 `Longxin-*` 标识仅用于兼容前台提交，改名不改变表单 ID 或询盘归属。
+
+首页介绍、公司信息、行业应用文案、服务说明、FAQ、联系方式、导航、页脚、法律文本、页面 SEO 和样式布局均为固定模板。英语为唯一前台语言，语言切换和在线聊天已移除。后台原生模板、系统管理入口仍供开发管理使用，不属于日常运营内容。
+
+原始站点只提供 LX-F16、一篇新闻、一篇博客和一个案例的完整详情，其余记录的已知标题、图片、参数和索引全部保留，不虚构缺失正文。四篇原有详情与后续添加、补写的内容现在统一使用同一套原生文章模板。列表统一链接到 `longxin-<contentId>.html`；四个旧详情地址通过原生内容查询读取同一条后台记录，仍可访问，恢复模板后也不依赖原数据库 ID。未补正文的记录仅显示卡片；下载记录直接链接文件。
+
+正文、封面、视频和附件均由后台字段或正文控制；没有配置视频就不生成视频区域。旧案例模板中的无效视频嵌入框已移除，LX-F16 的真实视频和产品目录附件已保留在对应字段中。
+
+新增内容可直接使用原生「添加」，不需要复制来源标识或技术模板。保存已审核内容后会自动排队更新列表、公共推荐和详情；需要立即统一重建时可执行「生成整站」。下线内容会从业务卡片和列表移除，生成的独立详情也会删除。修改已有分类页中的产品分类时，会调整产品在分类页的展示位置。
+
+## 日常新增与修改
+
+运营人员只使用后台「内容管理」，不运行迁移脚本：选择对应分类，点击「添加」或编辑已有记录，
+填写标题、封面和正文，通过编辑器的「上传图片／选择图片」插图，审核后发布。产品的正文名称为
+「产品详情」，其他文章类名称为「正文」。下载资料填写「下载文件」，不需要正文。
+补齐已有卡片时编辑原记录，避免重复添加。来源标识、图片虚拟路径和详情文件名均由系统处理。
+
+迁移时将正文资源整理后交给原生 `EncodeContentAsync` 保存，与后台添加／修改使用同一套格式；
+旧站的懒加载属性、响应式候选和重复 `noscript` 图片只在入库阶段清理。
+运行时不在通用 `PathManager` 中增加站点专用逻辑。原有页面中的正文使用原生内容解码接口读取；
+所有业务详情使用 `<stl:content type="Body">`、`{Content.Title}`、`<stl:file>` 等原生标签，旧地址也使用相同模板。
+原页面布局和卡片分组仍由项目的 `stl:longxin` 适配，模板包仍依赖该扩展。
+
+首次升级现有站点前停止服务并备份数据库及模板，然后发布 Web／CLI，执行下面「模板和重新导入」
+中的导入命令，最后启动服务。导入会一次性转换已有业务记录，并保留运营人员修改过的正文；
+再次导入不会重复编码内容。不要使用 `--update`，除非确实要恢复原稿。
+
+## 本地运行
+
+在 `cms` 目录执行：
+
+```powershell
+python -m pip install -r tools/longxin/requirements.txt
+python tools/longxin/run.py
+```
+
+前台 `http://127.0.0.1:5080/`，后台 `http://127.0.0.1:5080/ss-admin/`。首次通过原生安装接口创建管理员，随机凭据只保存在 `artifacts/longxin-runtime/local-admin.json`，不会打进模板包。已有数据库不重新初始化。
+
+日常只启动已发布站点：
+
+```powershell
+cd artifacts/longxin-runtime
+dotnet SSCMS.Web.dll --urls http://127.0.0.1:5080
+```
+
+## 模板和重新导入
+
+固定 HTML 位于运行目录 `wwwroot/include/longxin-business/pages/`，业务卡片绑定位于同级 `business.json`。布局和固定文案由开发人员直接修改 HTML，再生成页面。构建工具只在编译阶段使用旧片段提取器，中间数据不会进入新版数据库。
+
+```powershell
+python tools/longxin/build.py
+cd artifacts/longxin-runtime
+dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --manifest=../longxin/manifest.json --package=../longxin-business-template
+```
+
+首次从旧版迁移前必须备份 SQLite。导入器将固定内容固化到模板，再删除已迁移的旧片段和旧栏目；保留管理员、表单及询盘。新版重复导入按业务来源标识识别，默认保留后台修改和固定 HTML 的手工调整，不重复添加。只有明确需要恢复静态原稿时才使用 `--update`，该选项会覆盖对应内容和模板。
+
+输出 `artifacts/longxin-business-template/` 及同名 ZIP，包含固定页面、资源、五类业务内容、字段和八类表单定义，不含管理员口令、数据库及询盘条目。模板依赖本项目的 `stl:longxin` 扩展，不能安装到没有该扩展的原版 SSCMS。
+
+在另一个已初始化 SQLite 的空运行目录恢复：
+
+```powershell
+dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --template=../longxin-business-template
+```
+
+也支持原生站点模板导入。恢复必须是空站点，栏目、内容、字段及表单需要一起导入。
+
+## 验证
+
+```powershell
+python tools/longxin/admin_audit.py
+python tools/longxin/body_images_audit.py
+python tools/longxin/audit.py --output artifacts/longxin-business-audit
+dotnet test tests/SSCMS.Core.Tests/SSCMS.Core.Tests.csproj -c Release --filter FullyQualifiedName~Longxin
+```
+
+`body_images_audit.py` 使用实际后台编辑器检查已有正文图片是否加载，不保存内容。
+迁移后的正文、封面、视频和附件使用原生虚拟地址，编辑器和模板通过原生流程解析，
+无需重新上传原图片。首次升级必须先完成内容转换，仅更新程序集不足以修复旧库。
+
+`native_content_audit.py` 固定只操作 `artifacts/longxin-native-review/runtime` 的独立副本和 5084
+端口：通过真实编辑页面验证产品、新闻、博客和案例的添加、插图、修改和下线，通过原生 API
+验证下载资料上传、添加、修改与下线。该脚本会写入测试内容，不能用于业务站点。
+
+`unified_details_audit.py` 默认只读检查主站四个旧详情地址与原生详情在手机、桌面上的正文、图片、视频和附件一致性。`--exercise` 仅允许固定的 `artifacts/longxin-unified-details/runtime` 独立副本，用于验证修改正文、视频字段后两个地址同步更新，不得对主站执行写入回归。
+
+`business_publish_audit.py` 只对独立的 `artifacts/longxin-business-restore` 恢复环境执行，在 5082 端口通过真实后台 API 验证五类内容新增、修改、下线和自动发布。该脚本会创建测试内容，不要将其目标改成业务站点。前台审计会提交八条 `SourcePage=/migration-audit` 测试询盘，验收后按该标记清理。
+
+升级前备份位于 `artifacts/longxin-backups/`。当前验证证据见 [VALIDATION.md](VALIDATION.md)。
