@@ -59,6 +59,23 @@ namespace SSCMS.Core.Utils
             }
         }
 
+        private const string LegacyImage = "<stl:if type=\"ImageUrl\"><stl:yes><img src=\"{Content.ImageUrl}\" alt=\"\"></stl:yes></stl:if>";
+        private const string ProductImage =
+            "<stl:if type=\"ChannelIndex\" value=\"lx-business-product\"><stl:yes>" +
+            LegacyImage + "</stl:yes></stl:if>";
+
+        public static bool HasProductImageRule(string html) => html.Contains(ProductImage);
+
+        public static string UpgradeDetailImage(string html)
+        {
+            var article = html.IndexOf("longxin-detail-article", StringComparison.Ordinal);
+            if (article < 0 || HasProductImageRule(html)) return html;
+            var image = html.IndexOf(LegacyImage, article, StringComparison.Ordinal);
+            var body = html.IndexOf("post-content", article, StringComparison.Ordinal);
+            if (image < 0 || image >= body) return html;
+            return html.Remove(image, LegacyImage.Length).Insert(image, ProductImage);
+        }
+
         public static string CreateDetailTemplate(string shell)
         {
             var doc = new HtmlDocument();
@@ -67,7 +84,7 @@ namespace SSCMS.Core.Utils
                 throw new InvalidOperationException("详情外壳缺少 main 元素");
             main.InnerHtml = "<article class=\"longxin-detail-article\"><h1>{Content.Title}</h1>" +
                 "<stl:if type=\"SubTitle\"><stl:yes><p>{Content.SubTitle}</p></stl:yes></stl:if>" +
-                "<stl:if type=\"ImageUrl\"><stl:yes><img src=\"{Content.ImageUrl}\" alt=\"\"></stl:yes></stl:if>" +
+                ProductImage +
                 "<stl:if type=\"LongxinRange\"><stl:yes><p>{Content.LongxinRange}</p></stl:yes></stl:if>" +
                 "<stl:if type=\"LongxinRange2\"><stl:yes><p>{Content.LongxinRange2}</p></stl:yes></stl:if>" +
                 "<div class=\"post-content\"><stl:content type=\"Body\"></stl:content></div>" +

@@ -241,6 +241,68 @@ namespace SSCMS.Cli.Jobs
             await console.WriteSuccessAsync($"业务后台已收敛为 5 类，导入 {keep.Count} 条业务内容，清理 {obsolete.Count} 条旧迁移记录。");
         }
 
+        private async Task UpgradeManagedSitesAsync(IConsoleUtils console)
+        {
+            const string versionKey = "LongxinTemplateVersion";
+            foreach (var id in await _db.SiteRepository.GetSiteIdsAsync())
+            {
+                var site = await _db.SiteRepository.GetAsync(id);
+                if (!site.Get<bool>("LongxinManaged") || !site.Get<bool>("LongxinUnifiedDetails")) continue;
+                var version = site.Get<int>(versionKey);
+                if (version >= 1)
+                {
+                    await console.WriteLineAsync($"龙鑫站点 {id} 模板版本 {version}，跳过升级。");
+                    continue;
+                }
+
+                await UpgradeDetailImagesAsync(site, console);
+                // 生成失败时保留原版本，下次启动再次生成，包括已写入新标签的模板。
+                site.Set(versionKey, 1);
+                await _db.SiteRepository.UpdateAsync(site);
+                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 1。");
+            }
+        }
+
+        private async Task UpgradeDetailImagesAsync(Site site, IConsoleUtils console)
+        {
+            var detail = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(
+                site.Id, TemplateType.ContentTemplate, "LONX · Detail");
+            if (detail == null) throw new InvalidOperationException("未找到龙鑫详情模板");
+            var files = await _db.TemplateRepository.GetTemplatesByTypeAsync(site.Id, TemplateType.FileTemplate);
+            var changes = new List<(Template Template, string Original, string Updated)>();
+            var templates = files.Where(x => x.RelatedFileName?.StartsWith("longxin-") == true);
+            foreach (var template in templates.Prepend(detail))
+            {
+                var html = await _paths.GetTemplateContentAsync(site, template);
+                if (string.IsNullOrWhiteSpace(html))
+                    throw new InvalidOperationException($"模板为空或不存在：{template.RelatedFileName}");
+                if (template != detail && !html.Contains("longxin-detail-article")) continue;
+                var upgraded = LongxinContentMigration.UpgradeDetailImage(html);
+                if (!LongxinContentMigration.HasProductImageRule(upgraded))
+                    throw new InvalidOperationException($"请核对自定义详情模板：{template.RelatedFileName}");
+                if (html != upgraded) changes.Add((template, html, upgraded));
+            }
+            foreach (var (template, original, _) in changes)
+            {
+                await _db.TemplateLogRepository.InsertAsync(new TemplateLog
+                {
+                    SiteId = site.Id, TemplateId = template.Id,
+                    TemplateContent = original, ContentLength = original.Length
+                });
+            }
+            foreach (var (template, _, upgraded) in changes)
+            {
+                // 同目录原子替换，避免容器重启时留下只写了一半的模板。
+                var path = await _paths.GetTemplateFilePathAsync(site, template);
+                var temp = path + ".upgrade.tmp";
+                await File.WriteAllTextAsync(temp, upgraded);
+                File.Move(temp, path, true);
+            }
+            _cache.Clear();
+            await _create.ExecuteAsync(site.Id, CreateType.All, 0, 0, 0, 0);
+            await console.WriteSuccessAsync($"已升级 {changes.Count} 个详情模板并重新生成页面。");
+        }
+
         private async Task ExportBusinessAsync(Site site, string root)
         {
             var package = Path.GetFullPath(_package);

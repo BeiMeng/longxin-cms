@@ -33,6 +33,8 @@ namespace SSCMS.Cli.Jobs
         private string _templateDirectory;
         private int _siteId;
         private bool _update;
+        private bool _upgradeDetailImages;
+        private bool _autoUpgrade;
         private bool _help;
 
         public LongxinImportJob(IDatabaseManager db, IPathManager paths, ICreateManager create, ICacheManager cache)
@@ -42,6 +44,8 @@ namespace SSCMS.Cli.Jobs
             _create = create;
             _cache = cache;
             _options = new OptionSet {
+                { "auto-upgrade", "按版本升级已安装的龙鑫站点", v => _autoUpgrade = v != null },
+                { "upgrade-detail-images", "仅升级龙鑫详情封面并重新生成页面", v => _upgradeDetailImages = v != null },
                 { "manifest=", "迁移清单路径", v => _manifest = v },
                 { "site=", "已创建站点的 ID；省略则创建根站点", v => _siteId = int.Parse(v) },
                 { "update", "显式覆盖已有迁移内容", v => _update = v != null },
@@ -53,6 +57,8 @@ namespace SSCMS.Cli.Jobs
 
         public async Task WriteUsageAsync(IConsoleUtils console)
         {
+            await console.WriteLineAsync("sscms longxin import --auto-upgrade");
+            await console.WriteLineAsync("sscms longxin import --upgrade-detail-images --site=<id>");
             await console.WriteLineAsync("sscms longxin import --manifest=<manifest.json> [--site=<id>] [--update] [--package=<directory>]");
         }
 
@@ -61,6 +67,18 @@ namespace SSCMS.Cli.Jobs
             if (!CliUtils.ParseArgs(_options, context.Args)) return;
             using var console = new ConsoleUtils(false);
             if (_help) { await WriteUsageAsync(console); return; }
+            if (_autoUpgrade)
+            {
+                await UpgradeManagedSitesAsync(console);
+                return;
+            }
+            if (_upgradeDetailImages)
+            {
+                var siteToUpgrade = _siteId > 0 ? await _db.SiteRepository.GetAsync(_siteId) : null;
+                if (siteToUpgrade == null) throw new ArgumentException("请使用 --site 指定龙鑫站点");
+                await UpgradeDetailImagesAsync(siteToUpgrade, console);
+                return;
+            }
             if (!string.IsNullOrEmpty(_templateDirectory))
             {
                 await RestoreAsync(console);

@@ -102,7 +102,7 @@ namespace SSCMS.Core.StlParser.StlElement
                 content = await manager.PathManager.DecodeContentAsync(site, channel, content);
                 var doc = new HtmlDocument(); doc.LoadHtml(html);
                 doc.DocumentNode.SelectSingleNode("//main").InnerHtml = "<article class=\"longxin-detail-article\"><h1>" + WebUtility.HtmlEncode(content.Title) +
-                    "</h1>" + (string.IsNullOrEmpty(content.ImageUrl) ? "" : "<img src=\"" + WebUtility.HtmlEncode(content.ImageUrl) + "\" alt=\"\">") +
+                    "</h1>" + (LongxinBusiness.Kind(channel) != "product" || string.IsNullOrEmpty(content.ImageUrl) ? "" : "<img src=\"" + WebUtility.HtmlEncode(content.ImageUrl) + "\" alt=\"\">") +
                     "<div class=\"post-content\">" + content.Body + "</div>" +
                     (string.IsNullOrEmpty(content.VideoUrl) ? "" : "<video controls preload=\"metadata\" src=\"" + WebUtility.HtmlEncode(content.VideoUrl) + "\"></video>") +
                     (string.IsNullOrEmpty(content.FileUrl) ? "" : "<p><a href=\"" + WebUtility.HtmlEncode(content.FileUrl) + "\">Download product information</a></p>") +

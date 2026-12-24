@@ -196,6 +196,8 @@ namespace SSCMS.Cli
             }
             catch (Exception ex)
             {
+                // 容器必须能识别升级失败，防止带着未完整生成的页面启动。
+                if (commandName == "longxin import") Environment.ExitCode = 1;
                 await _console.WriteErrorAsync(ex.Message);
 
                 try

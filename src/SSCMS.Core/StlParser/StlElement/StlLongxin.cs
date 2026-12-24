@@ -125,7 +125,7 @@ namespace SSCMS.Core.StlParser.StlElement
                 document.LoadHtml(html);
                 var main = document.DocumentNode.SelectSingleNode("//main");
                 main.InnerHtml = "<article class=\"longxin-detail-article\"><h1>" + WebUtility.HtmlEncode(content.Title) +
-                    "</h1>" + (string.IsNullOrEmpty(content.ImageUrl) ? "" : "<img alt=\"\" src=\"" + WebUtility.HtmlEncode(content.ImageUrl) + "\">") +
+                    "</h1>" + (!content.Get<bool>("LongxinProduct") || string.IsNullOrEmpty(content.ImageUrl) ? "" : "<img alt=\"\" src=\"" + WebUtility.HtmlEncode(content.ImageUrl) + "\">") +
                     "<div class=\"post-content\">" + content.Get<string>("LongxinDetail") +
                     "</div><a class=\"bricks-button\" href=\"contact.html\">Request a quote</a></article>";
                 document.DocumentNode.SelectSingleNode("//title").InnerHtml = WebUtility.HtmlEncode(content.Title) + " | LONX Laser";

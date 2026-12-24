@@ -158,11 +158,37 @@ namespace SSCMS.Core.Tests.Utils
         }
 
         [Fact]
+        public void DetailCoverUpgradeOnlyShowsProductImagesAndPreservesBody()
+        {
+            const string cover = "<stl:if type=\"ImageUrl\"><stl:yes><img src=\"{Content.ImageUrl}\" alt=\"\"></stl:yes></stl:if>";
+            const string start = "<article class=\"longxin-detail-article\">";
+            const string end = "<div class=\"post-content\"><img src=\"body.jpg\"></div></article>";
+            var upgraded = LongxinContentMigration.UpgradeDetailImage(start + cover + end);
+            Assert.True(LongxinContentMigration.HasProductImageRule(upgraded));
+            Assert.False(LongxinContentMigration.HasProductImageRule(start + cover + end));
+            Assert.Equal(start + "<stl:if type=\"ChannelIndex\" value=\"lx-business-product\"><stl:yes>" +
+                cover + "</stl:yes></stl:if>" + end, upgraded);
+            Assert.Equal(upgraded, LongxinContentMigration.UpgradeDetailImage(upgraded));
+            Assert.Equal(cover, LongxinContentMigration.UpgradeDetailImage(cover));
+            Assert.Equal(start + end + cover, LongxinContentMigration.UpgradeDetailImage(start + end + cover));
+        }
+
+        [Fact]
+        public void CustomDetailCoverIsPreservedForManualReview()
+        {
+            const string html = "<article class=\"longxin-detail-article\">" +
+                "<img src=\"{Content.CustomImage}\"><div class=\"post-content\"></div></article>";
+            Assert.Equal(html, LongxinContentMigration.UpgradeDetailImage(html));
+            Assert.False(LongxinContentMigration.HasProductImageRule(html));
+        }
+
+        [Fact]
         public void MigratedDetailsUseNativeContentTagsInsteadOfMigrationRenderer()
         {
             var result = LongxinContentMigration.CreateDetailTemplate(
                 "<html><head><title>Old</title></head><body><header>Menu</header><main>@@BUSINESS:old@@</main><footer>Footer</footer></body></html>");
             Assert.Contains("<stl:content type=\"Body\"></stl:content>", result);
+            Assert.Contains("type=\"ChannelIndex\" value=\"lx-business-product\"", result);
             Assert.Contains("{Content.Title}", result);
             Assert.Contains("{Stl.SiteId}", result);
             Assert.Contains("<stl:file>", result);

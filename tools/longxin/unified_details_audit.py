@@ -64,6 +64,7 @@ def audit(runtime, base, output, exercise):
                 data = page.locator('main').evaluate('''main=>({
                     title:main.querySelector('h1').textContent.replace(/\\s+/g,' ').trim(),
                     text:main.querySelector('.post-content').textContent.replace(/\\s+/g,' ').trim(),
+                    covers:main.querySelectorAll('article.longxin-detail-article > img').length,
                     images:[...main.querySelectorAll('img')].map(x=>x.getAttribute('src')),
                     videos:[...main.querySelectorAll('video,video source')].map(x=>x.getAttribute('src')).filter(Boolean),
                     files:[...main.querySelectorAll('a')].filter(x=>/Download product information/.test(x.textContent)).map(x=>x.getAttribute('href'))
@@ -79,6 +80,8 @@ def audit(runtime, base, output, exercise):
                 for width in [375, 1440]:
                     old = inspect(file, width, screenshot=True)
                     new = inspect(canonical, width)
+                    expected = int(record['Source'].startswith('business-product-') and bool(record['ImageUrl']))
+                    assert old['covers'] == expected, (file, old['covers'], expected)
                     assert old == new, (file, old, new)
                     results.append({'alias': file, 'canonical': canonical, 'width': width,
                                     'sameContentAndMedia': True, 'images': len(old['images']),

@@ -5,7 +5,11 @@ COPY ["src/SSCMS.Web/SSCMS.Web.csproj", "src/SSCMS.Web/"]
 COPY ["src/SSCMS.Core/SSCMS.Core.csproj", "src/SSCMS.Core/"]
 COPY ["src/SSCMS/SSCMS.csproj", "src/SSCMS/"]
 RUN dotnet restore "src/SSCMS.Web/SSCMS.Web.csproj"
+COPY ["src/SSCMS.Cli/SSCMS.Cli.csproj", "src/SSCMS.Cli/"]
+RUN dotnet restore "src/SSCMS.Cli/SSCMS.Cli.csproj"
 COPY src/ ./src/
+RUN dotnet publish "src/SSCMS.Cli/SSCMS.Cli.csproj" \
+    -c Release --no-restore -o /opt/longxin-cli /p:UseAppHost=false
 RUN dotnet publish "src/SSCMS.Web/SSCMS.Web.csproj" \
     -c Release --no-restore -o /app/publish /p:UseAppHost=false
 # 容器首次启动及升级时，由 InstallUtils 同步后台静态资源到持久化目录。
@@ -18,6 +22,8 @@ ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "SSCMS.Web.dll"]
+COPY --from=build /opt/longxin-cli /opt/longxin-cli
+COPY docker/longxin-entrypoint.sh /opt/longxin-entrypoint.sh
+ENTRYPOINT ["/bin/sh", "/opt/longxin-entrypoint.sh"]
 
 # docker build -t longxin-cms:latest .
