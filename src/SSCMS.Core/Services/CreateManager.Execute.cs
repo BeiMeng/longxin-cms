@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Datory;
 using SSCMS.Configuration;
 using SSCMS.Core.StlParser.StlElement;
 using SSCMS.Core.StlParser.Utility;
@@ -492,14 +494,32 @@ namespace SSCMS.Core.Services
         {
             if (string.IsNullOrEmpty(filePath)) return;
 
+            var site = _parseManager.PageInfo.Site;
+            var html = contentBuilder.ToString();
+            if (site.Get<bool>("LongxinBusinessOnly") && html.Contains("alpha-mega__tabs"))
+            {
+                var channelId = await _channelRepository.GetChannelIdByIndexNameAsync(site.Id, "lx-business-product");
+                var channel = await _channelRepository.GetAsync(channelId);
+                if (channel != null)
+                {
+                    var repo = await _contentRepository.GetRepositoryAsync(site.TableName);
+                    var products = await repo.GetAllAsync(Q.Where(nameof(Content.SiteId), site.Id)
+                        .Where(nameof(Content.ChannelId), channelId).Where(nameof(Content.Checked), true));
+                    var decoded = new List<Content>();
+                    foreach (var product in products)
+                        decoded.Add(await _pathManager.DecodeContentAsync(site, channel, product));
+                    html = LongxinProductMenu.Render(html, filePath, decoded);
+                }
+            }
+
             try
             {
-                await FileUtils.WriteTextAsync(filePath, contentBuilder.ToString());
+                await FileUtils.WriteTextAsync(filePath, html);
             }
             catch
             {
                 FileUtils.RemoveReadOnlyAndHiddenIfExists(filePath);
-                await FileUtils.WriteTextAsync(filePath, contentBuilder.ToString());
+                await FileUtils.WriteTextAsync(filePath, html);
             }
         }
     }

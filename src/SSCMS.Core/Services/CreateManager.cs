@@ -150,6 +150,13 @@ namespace SSCMS.Core.Services
             var channelInfo = await _channelRepository.GetAsync(channelId);
             if (!string.IsNullOrEmpty(channelInfo.Get<string>("LongxinBusinessKind")))
             {
+                // 产品菜单也存在于新闻、博客、案例和产品的原生详情页。
+                if (channelInfo.Get<string>("LongxinBusinessKind") == "product")
+                {
+                    foreach (var channel in await _channelRepository.GetChannelsAsync(siteId))
+                        if (channel.Get<bool>("LongxinDetailOnly"))
+                            await CreateAllContentAsync(siteId, channel.Id);
+                }
                 foreach (var templateId in await _templateRepository.GetAllFileTemplateIdsAsync(siteId))
                     await CreateFileAsync(siteId, templateId);
                 return;

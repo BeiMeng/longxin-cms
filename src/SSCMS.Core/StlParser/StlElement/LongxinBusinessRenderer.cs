@@ -35,13 +35,7 @@ namespace SSCMS.Core.StlParser.StlElement
             var byKey = records.Where(x => !string.IsNullOrEmpty(x.Source)).GroupBy(x => x.Source).ToDictionary(x => x.Key, x => x.First());
             var html = await File.ReadAllTextAsync(Path.Combine(root, "pages", page));
             var importedKeys = ((JObject)model["baseline"]).Properties().Select(x => x.Name).ToHashSet();
-            var productCategory = new Dictionary<string, string> {
-                ["tube-metal-laser-cutting-machine.html"] = "tube",
-                ["sheet-metal-laser-cutting-machine.html"] = "sheet",
-                ["sheet-and-tube-laser-cutting-machine.html"] = "combined",
-                ["handheld-laser-welding-machine.html"] = "welding",
-                ["category-tube-metal-laser-cutting-machine-profile-laser-cutting-machines.html"] = "profile"
-            };
+            var productCategory = LongxinProductMenu.Categories.ToDictionary(x => x.Page, x => x.Key);
             html = Regex.Replace(html, @"@@BUSINESS:([\w-]+)@@", match => {
                 var slot = (JObject)model["slots"][match.Groups[1].Value];
                 if ((string)slot["mode"] == "entry")
