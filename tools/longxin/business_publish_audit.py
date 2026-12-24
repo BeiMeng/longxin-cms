@@ -98,14 +98,17 @@ if __name__ == '__main__':
             wait_for(lambda:'ORIGINAL DETAIL AUDIT' in text('products-lx-f16.html'))
             from bs4 import BeautifulSoup
             soup=BeautifulSoup(text('tube-metal-laser-cutting-machine.html'),'html.parser')
-            card=next(x for x in soup.select('.slider-product-card') if 'LX-AUDIT-F16' in x.get_text())
+            card=next(x for x in soup.select('.lx-card') if 'LX-AUDIT-F16' in x.get_text())
             assert card.img['src'].lstrip('/')==image.removeprefix('@/').lstrip('/')
             assert not card.img.get('srcset')
             changed=editor(channels['product'],product_id)
             changed['content']['longxinCategory']='sheet'
             assert save(channels['product'],changed,'update')['value']
-            wait_for(lambda:'LX-AUDIT-F16' not in text('tube-metal-laser-cutting-machine.html'))
-            wait_for(lambda:'LX-AUDIT-F16' in text('sheet-metal-laser-cutting-machine.html'))
+            def listed(file):
+                return any('LX-AUDIT-F16' in x.get_text() for x in
+                           BeautifulSoup(text(file),'html.parser').select('.lx-card'))
+            wait_for(lambda:not listed('tube-metal-laser-cutting-machine.html'))
+            wait_for(lambda:listed('sheet-metal-laser-cutting-machine.html'))
             reports.append({'existingProduct':True,'sharedTitleAndImage':True,'originalDetailBody':True,'categoryMove':True})
         finally:
             original['csrfToken']=editor(channels['product'],product_id)['csrfToken']

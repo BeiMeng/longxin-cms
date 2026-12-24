@@ -35,15 +35,15 @@ namespace SSCMS.Core.StlParser.StlElement
             var byKey = records.Where(x => !string.IsNullOrEmpty(x.Source)).GroupBy(x => x.Source).ToDictionary(x => x.Key, x => x.First());
             var html = await File.ReadAllTextAsync(Path.Combine(root, "pages", page));
             var importedKeys = ((JObject)model["baseline"]).Properties().Select(x => x.Name).ToHashSet();
-            var productCategory = LongxinProductMenu.Categories.ToDictionary(x => x.Page, x => x.Key);
+            var products = records.Where(x => kinds.TryGetValue(x.ChannelId, out var kind) && kind == "product")
+                .OrderByDescending(x => x.Taxis).ThenByDescending(x => x.Id)
+                .ToLookup(x => x.Get<string>("LongxinCategory"));
+            html = LongxinProductPages.PrepareCatalog(html, page, products);
             html = Regex.Replace(html, @"@@BUSINESS:([\w-]+)@@", match => {
                 var slot = (JObject)model["slots"][match.Groups[1].Value];
                 if ((string)slot["mode"] == "entry")
                 {
                     if (!byKey.TryGetValue((string)slot["key"], out var item)) return "";
-                    if ((string)slot["kind"] == "product" && productCategory.TryGetValue(page, out var expected) &&
-                        item.Get<string>("LongxinCategory") != (string)slot["baseline"]["LongxinCategory"] &&
-                        item.Get<string>("LongxinCategory") != expected) return "";
                     return LongxinBusiness.RenderSlot(slot, item);
                 }
                 var keys = slot["keys"].ToObject<List<string>>();
@@ -76,18 +76,6 @@ namespace SSCMS.Core.StlParser.StlElement
                 if (heading != null) heading.InnerHtml = WebUtility.HtmlEncode(string.IsNullOrEmpty(subtitle) ? originalDetail.Title : subtitle);
                 html = StlLongxin.SetPageTitle(doc.DocumentNode.OuterHtml, originalDetail.Title + " | LONX Laser");
             }
-            html = Regex.Replace(html, @"@@NEWPRODUCTS:(\w+)@@", match => {
-                var baseline = (JObject)model["baseline"];
-                var category = match.Groups[1].Value;
-                var cards = string.Concat(records.Where(x => kinds.TryGetValue(x.ChannelId, out var kind) && kind == "product" &&
-                    (category == "all" || x.Get<string>("LongxinCategory") == category) &&
-                    (string.IsNullOrEmpty(x.Source) || baseline[x.Source] == null ||
-                        category != "all" && (string)baseline[x.Source]["LongxinCategory"] != x.Get<string>("LongxinCategory")))
-                    .Select(x => "<li class=\"splide__slide product-card-slide\"><div class=\"slider-product-card\"><img src=\"" + WebUtility.HtmlEncode(x.ImageUrl) +
-                        "\" alt=\"\"><h4>" + WebUtility.HtmlEncode(x.Title) + "</h4><p>" + WebUtility.HtmlEncode(x.Summary) + "</p>" +
-                        (LongxinBusiness.HasDetail(x) ? "<a href=\"" + LongxinBusiness.DetailUrl(x) + "\">View Details</a>" : "") + "</div></li>"));
-                return string.IsNullOrEmpty(cards) || category == "tube" ? cards : "<section class=\"longxin-product-section\"><ul class=\"longxin-product-grid\">" + cards + "</ul></section>";
-            });
             // 内容模板使用同一套固定外壳，详情由一条业务记录的正文提供。
             if (manager.ContextInfo.Attributes["detail"] == "true")
             {

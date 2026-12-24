@@ -64,7 +64,7 @@ def audit(runtime, base, output, exercise):
                 data = page.locator('main').evaluate('''main=>({
                     title:main.querySelector('h1').textContent.replace(/\\s+/g,' ').trim(),
                     text:main.querySelector('.post-content').textContent.replace(/\\s+/g,' ').trim(),
-                    covers:main.querySelectorAll('article.longxin-detail-article > img').length,
+                    covers:main.querySelectorAll('article.longxin-detail-article > img, .lx-intro > img').length,
                     images:[...main.querySelectorAll('img')].map(x=>x.getAttribute('src')),
                     videos:[...main.querySelectorAll('video,video source')].map(x=>x.getAttribute('src')).filter(Boolean),
                     files:[...main.querySelectorAll('a')].filter(x=>/Download product information/.test(x.textContent)).map(x=>x.getAttribute('href'))

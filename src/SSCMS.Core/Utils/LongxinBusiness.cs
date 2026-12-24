@@ -54,7 +54,8 @@ namespace SSCMS.Core.Utils
                 }
             }
             var kind = (string)slot["kind"];
-            var target = kind == "download" ? content.FileUrl : DetailUrl(content);
+            var target = kind == "download" ? content.FileUrl :
+                kind == "product" ? LongxinProductPages.ProductUrl(content) : DetailUrl(content);
             foreach (var link in doc.DocumentNode.Descendants("a"))
             {
                 var href = link.GetAttributeValue("href", "");

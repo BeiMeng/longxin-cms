@@ -1,3 +1,4 @@
+using System.Linq;
 using HtmlAgilityPack;
 using SSCMS.Core.Utils;
 using SSCMS.Models;
@@ -56,20 +57,53 @@ namespace SSCMS.Core.Tests.Utils
         }
 
         [Fact]
-        public void ChangingCategoryMovesTheModelAndItsPreview()
+        public void ProductMovesWithItsCategoryAndOnlyGetsADetailLinkAfterBodyIsAdded()
         {
             var model = Product(42, "sheet");
             const string sheet = "sheet-metal-laser-cutting-machine.html";
             const string welding = "handheld-laser-welding-machine.html";
-            string Render(string file) => LongxinProductMenu.Render(Page, file, new[] { model });
+            string Render(string file)
+            {
+                var template = Page.Replace("</main>", "<div id=\"products\">old</div>" +
+                    "<section id=\"brxe-jhxhnx\">old</section></main>");
+                var products = new[] { model };
+                var groups = products.ToLookup(x => x.Get<string>("LongxinCategory"));
+                var html = LongxinProductPages.PrepareCatalog(template, file, groups);
+                return LongxinProductMenu.Render(html, file, products);
+            }
             Assert.Contains("id=\"lx-model-42\"", Render(sheet));
             model.Set("LongxinCategory", "welding");
             Assert.DoesNotContain("id=\"lx-model-42\"", Render(sheet));
             Assert.Contains(welding + "#lx-model-42", Render(sheet));
             Assert.Contains("id=\"lx-model-42\"", Render(welding));
+            Assert.Contains("contact.html?product=42", Render(welding));
+            Assert.DoesNotContain("longxin-42.html", Render(welding));
             model.Body = "Details";
-            Assert.DoesNotContain("lx-model-42", Render(welding));
+            Assert.DoesNotContain("#lx-model-42", Render(welding));
             Assert.Contains("longxin-42.html", Render(welding));
+            model.Body = " ";
+            Assert.DoesNotContain("longxin-42.html", Render(welding));
+        }
+
+        [Fact]
+        public void OverviewKeepsSurroundingContentAndListsEachModelOnce()
+        {
+            const string source = "<main><section class=\"product-archieve-section\">Legacy</section>" +
+                "<form>Quote</form>@@NEWPRODUCTS:all@@</main>";
+            var products = new[] { Product(8, "tube"), Product(7, "sheet") };
+            products[0].Title = "A & B";
+            products[1].Body = "Details";
+            var html = LongxinProductPages.PrepareCatalog(source, "product.html",
+                products.ToLookup(x => x.Get<string>("LongxinCategory")));
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+            Assert.Equal(2, doc.DocumentNode.SelectNodes("//article").Count);
+            Assert.Contains("A &amp; B", html);
+            Assert.Contains("longxin-7.html", html);
+            Assert.Contains("tube-metal-laser-cutting-machine.html#lx-model-8", html);
+            Assert.Contains("<form>Quote</form>", html);
+            Assert.DoesNotContain("Legacy", html);
+            Assert.DoesNotContain("@@", html);
         }
     }
 }
