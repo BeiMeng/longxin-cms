@@ -46,6 +46,14 @@ namespace SSCMS.Core.StlParser.StlElement
                     if (!byKey.TryGetValue((string)slot["key"], out var item)) return "";
                     return LongxinBusiness.RenderSlot(slot, item);
                 }
+                // 迁移时记录的组只用于选择卡片样式，下载分组和顺序以当前后台数据为准。
+                if ((string)slot["kind"] == "download")
+                {
+                    var files = records.Where(x => kinds.TryGetValue(x.ChannelId, out var type) &&
+                        type == "download" && x.Get<string>("LongxinCategory") == (string)slot["category"])
+                        .OrderByDescending(x => x.Taxis).ThenByDescending(x => x.Id);
+                    return string.Concat(files.Select(x => LongxinBusiness.RenderSlot(slot, x)));
+                }
                 var keys = slot["keys"].ToObject<List<string>>();
                 var items = keys.Where(byKey.ContainsKey).Select(x => byKey[x]).ToList();
                 if ((bool?)slot["primary"] == true)
@@ -67,6 +75,7 @@ namespace SSCMS.Core.StlParser.StlElement
             });
             html = Regex.Replace(html, @"@@BODY:([\w-]+)@@", match =>
                 byKey.TryGetValue(match.Groups[1].Value, out var item) ? item.Body ?? "" : "");
+            html = LongxinPublishing.FixLinks(html, page, byKey);
             var originalDetailKey = (string)model["details"]?[page];
             if (!string.IsNullOrEmpty(originalDetailKey) && byKey.TryGetValue(originalDetailKey, out var originalDetail))
             {
@@ -93,7 +102,7 @@ namespace SSCMS.Core.StlParser.StlElement
                 html = StlLongxin.SetPageTitle(doc.DocumentNode.OuterHtml, content.Title + " | LONX Laser");
             }
             var blogs = records.Where(x => kinds.TryGetValue(x.ChannelId, out var kind) && kind == "blog").OrderByDescending(x => x.Taxis)
-                .Select(x => new { title = x.Title, image = x.ImageUrl, href = LongxinBusiness.DetailUrl(x),
+                .Select(x => new { title = x.Title, image = LongxinBusiness.BlogCover(x.ImageUrl), href = LongxinBusiness.DetailUrl(x),
                     tags = (x.Get<string>("LongxinTags") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries) });
             var data = JsonConvert.SerializeObject(new { siteId = site.Id, blogs }, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeHtml });
             return html.Replace("</head>", "<script id=\"longxin-data\" type=\"application/json\">" + data + "</script></head>");

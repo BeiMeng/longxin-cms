@@ -249,7 +249,7 @@ namespace SSCMS.Cli.Jobs
                 var site = await _db.SiteRepository.GetAsync(id);
                 if (!site.Get<bool>("LongxinManaged") || !site.Get<bool>("LongxinUnifiedDetails")) continue;
                 var version = site.Get<int>(versionKey);
-                if (version >= 3)
+                if (version >= 4)
                 {
                     await console.WriteLineAsync($"龙鑫站点 {id} 模板版本 {version}，跳过升级。");
                     continue;
@@ -259,9 +259,9 @@ namespace SSCMS.Cli.Jobs
                 if (version < 1) await UpgradeDetailImagesAsync(site, console);
                 else await _create.ExecuteAsync(site.Id, CreateType.All);
                 // 生成失败时保留原版本，下次启动再次生成，包括已写入新标签的模板。
-                site.Set(versionKey, 3);
+                site.Set(versionKey, 4);
                 await _db.SiteRepository.UpdateAsync(site);
-                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 3。");
+                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 4。");
             }
         }
 
