@@ -6,7 +6,7 @@ using System.Text;
 using HtmlAgilityPack;
 using SSCMS.Models;
 
-namespace SSCMS.Core.Utils
+namespace Longxin.Migration
 {
     public static class LongxinProductMenu
     {

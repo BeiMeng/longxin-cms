@@ -1,6 +1,6 @@
 using System.Collections.Generic;
+using Longxin.Migration;
 using Newtonsoft.Json.Linq;
-using SSCMS.Core.Utils;
 using SSCMS.Models;
 using Xunit;
 
@@ -8,6 +8,20 @@ namespace SSCMS.Core.Tests.Utils
 {
     public class LongxinBusinessTests
     {
+        [Theory]
+        [InlineData(typeof(LongxinBusiness))]
+        [InlineData(typeof(LongxinContentMigration))]
+        [InlineData(typeof(LongxinNavigation))]
+        [InlineData(typeof(LongxinProductMenu))]
+        [InlineData(typeof(LongxinProductPages))]
+        [InlineData(typeof(LongxinPublishing))]
+        public void BusinessHelperIsOnlyInMigrator(System.Type helper)
+        {
+            var core = typeof(SSCMS.Core.Services.CreateManager).Assembly;
+            Assert.Equal("Longxin.Migrator", helper.Assembly.GetName().Name);
+            Assert.Null(core.GetType("SSCMS.Core.Utils." + helper.Name));
+        }
+
         [Theory]
         [InlineData("business-news-home-only", false)]
         [InlineData("", true)]

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using HtmlAgilityPack;
 using SSCMS.Models;
 
-namespace SSCMS.Core.Utils
+namespace Longxin.Migration
 {
     // 仅用于迁移入库；日常编辑与发布使用 CMS 原生内容编解码。
     public static class LongxinContentMigration

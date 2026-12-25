@@ -1,4 +1,5 @@
 using System;
+using Longxin.Migration;
 using SSCMS.Core.Utils;
 using SSCMS.Models;
 using Xunit;

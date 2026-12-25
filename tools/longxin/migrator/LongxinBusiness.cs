@@ -8,7 +8,7 @@ using HtmlAgilityPack;
 using Newtonsoft.Json.Linq;
 using SSCMS.Models;
 
-namespace SSCMS.Core.Utils
+namespace Longxin.Migration
 {
     public static class LongxinBusiness
     {

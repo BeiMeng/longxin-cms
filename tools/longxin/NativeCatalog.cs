@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using HtmlAgilityPack;
 using Newtonsoft.Json.Linq;
-using SSCMS.Core.Utils;
 using SSCMS.Models;
 
 namespace Longxin.Migration

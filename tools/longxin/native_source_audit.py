@@ -43,26 +43,18 @@ def main():
                 dest.parent.mkdir(exist_ok=True)
                 shutil.copy2(source, dest)
 
-        def compile_tool(name):
-            build = subprocess.run(['dotnet', 'build', folder / 'migrator/Longxin.Migrator.csproj',
-                                    '-c', 'Release', '-v', 'quiet'], cwd=root, timeout=300,
-                                   capture_output=True, encoding='utf8', errors='replace')
-            log = build.stdout + build.stderr
-            (OUT / (name + '.log')).write_text(log, encoding='utf8')
-            errors = sorted(set(re.findall(r'error (CS[0-9]+)', log)))
-            if build.returncode and not errors:
-                raise RuntimeError('构建环境异常，请检查 ' + name + '.log')
-            return dict(compiled=build.returncode == 0, errors=errors)
-
-        report['official'] = compile_tool('core-build')
-        # 仅复制到临时工具项目，不写入官方源码目录。
-        for name in ('Business', 'ContentMigration', 'Navigation', 'ProductMenu',
-                     'ProductPages', 'Publishing'):
-            shutil.copy2(CMS / f'src/SSCMS.Core/Utils/Longxin{name}.cs', folder / 'migrator')
-        report['withHelpers'] = compile_tool('with-helpers')
+        build = subprocess.run(['dotnet', 'build', folder / 'migrator/Longxin.Migrator.csproj',
+                                '-c', 'Release', '-v', 'quiet'], cwd=root, timeout=300,
+                               capture_output=True, encoding='utf8', errors='replace')
+        log = build.stdout + build.stderr
+        (OUT / 'core-build.log').write_text(log, encoding='utf8')
+        errors = sorted(set(re.findall(r'error (CS[0-9]+)', log)))
+        if build.returncode and not errors:
+            raise RuntimeError('构建环境异常，请检查 core-build.log')
+        report['official'] = dict(compiled=build.returncode == 0, errors=errors)
     (OUT / 'source.json').write_text(json.dumps(report, indent=2), encoding='utf8')
     print('新增、修改、缺失', len(report['added']), len(report['modified']), len(report['removed']))
-    print('官方 Core 编译', report['official'], report['withHelpers'])
+    print('官方 Core 编译', report['official'])
 
 
 if __name__ == '__main__':

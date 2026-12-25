@@ -1,7 +1,7 @@
 using System;
 using Newtonsoft.Json.Linq;
 using SSCMS.Core.Services;
-using SSCMS.Core.Utils;
+using Longxin.Migration;
 using SSCMS.Dto;
 using SSCMS.Enums;
 using SSCMS.Models;

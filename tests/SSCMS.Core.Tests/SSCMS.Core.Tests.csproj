@@ -29,11 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../../tools/longxin/NativeCatalog.cs" Link="Migration/NativeCatalog.cs" />
-    <Compile Include="../../tools/longxin/NativeListTemplates.cs" Link="Migration/NativeListTemplates.cs" />
-    <EmbeddedResource Include="../../tools/longxin/templates/*.html" LogicalName="%(Filename)%(Extension)" />
-    <Compile Include="../../tools/longxin/NativePublishing.cs" Link="Migration/NativePublishing.cs" />
-    <Compile Include="../../tools/longxin/NativeEditorFields.cs" Link="Migration/NativeEditorFields.cs" />
+    <ProjectReference Include="../../tools/longxin/migrator/Longxin.Migrator.csproj" />
     <ProjectReference Include="..\SSCMS.Tests\SSCMS.Tests.csproj" />
   </ItemGroup>
 

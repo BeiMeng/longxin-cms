@@ -1,6 +1,6 @@
 using System.Linq;
 using HtmlAgilityPack;
-using SSCMS.Core.Utils;
+using Longxin.Migration;
 using SSCMS.Models;
 using Xunit;
 

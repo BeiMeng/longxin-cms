@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using SSCMS.Models;
 using SSCMS.Services;
 
-namespace SSCMS.Core.Utils
+namespace Longxin.Migration
 {
     public static class LongxinNavigation
     {
