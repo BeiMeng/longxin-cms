@@ -25,6 +25,45 @@ namespace Longxin.Migration
                 .Replace("__CATEGORY__", c.Key).Replace("__PAGE__", c.Page)));
         }
 
+        public static string DynamicMenu(string html, string page)
+        {
+            if (page != "detail.html" && (!StaticPages.Contains(page) ||
+                page is "index.html" or "about-us.html" or "3d-tube-laser-cutting-machine.html"
+                    or "reference-6860776e5611.html")) return html;
+
+            const string marker = "id=\"lx-source\"";
+            if (html.Contains(marker) && html.Contains("<stl:dynamic") && html.Contains(Menu))
+                return html;
+
+            // 只处理标准页头，避免误改正文中的包含标签或手工定制的导航。
+            var start = html.IndexOf("<header", StringComparison.OrdinalIgnoreCase);
+            var end = html.IndexOf("</header>", StringComparison.OrdinalIgnoreCase);
+            var body = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+            if (start < 0 || end <= start || body <= end ||
+                html[start..end].Split(Menu).Length != 3 || html.Contains(marker))
+                throw new InvalidDataException($"请核对动态菜单模板 {page} 的页头和公共包含");
+
+            const string fallback = """<a class="lx-fallback" href="product.html">All Products</a>""";
+            const string noScript = """<noscript><a href="product.html">All Products</a></noscript>""";
+            var header = html[start..end].Replace(Menu, fallback);
+            var footer = Fragment("dynamic-menu.html").Replace("__MENU__", Menu);
+            html = html.Insert(body, footer).Insert(end + "</header>".Length, noScript)
+                .Remove(start, end - start).Insert(start, header);
+
+            if (page == "contact.html")
+            {
+                // 等待两套菜单就绪后再预填。保留已输入的留言，不触发表单提交。
+                var quote = Fragment("contact-quote.html").Trim().ReplaceLineEndings("\n");
+                if (!html.Contains(quote)) quote = quote.ReplaceLineEndings("\r\n");
+                if (!html.Contains(quote))
+                    throw new InvalidDataException("请核对联系页的自定义询价预填脚本");
+                var delayed = quote.Replace("(() => {", "document.addEventListener('lx-products', () => {")
+                    .Replace("})();", "}, {once: true});");
+                html = html.Replace(quote, delayed);
+            }
+            return html;
+        }
+
         public static string Layout(string html, string page)
         {
             if (html.Contains(Menu)) return html;

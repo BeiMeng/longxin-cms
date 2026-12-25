@@ -1,4 +1,5 @@
-"""P4.3 临时实验。在官方对照版验证动态菜单、独立文件和旧地址，不改动运行站点。"""
+"""在临时副本验证版本 11 动态菜单。可另选官方程序集和额外展示栏目做对照。"""
+import argparse
 import json
 import re
 import shutil
@@ -12,45 +13,15 @@ from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
 from native_capability_audit import prepare_official, TUBE
-from native_editor_audit import BUILD, wait_for_generation
-from native_news_check import ART, BASE, server
+from native_editor_audit import BUILD, migrate, OUT as EDITOR_OUT, wait_for_generation
+from native_news_check import ART, BASE, copy_runtime, server
 
 OUT = ART / 'native-menu-report'
 MENU = '<stl:include file="@/include/longxin-business/product-menu.html"></stl:include>'
 DETAIL = 'products-lx-f16.html'
 
 
-def dynamic_menu(html):
-    # 仅实验副本使用。原生动态包含请求一次，桌面及移动导航共用，分类链接保持静态。
-    assert html.count(MENU) == 2
-    html = html.replace(MENU, '<a class="lx-fallback" href="product.html">All Products</a>')
-    block = """
-<script>
-function installProducts() {
-  const source = document.getElementById('lx-source');
-  const nodes = source.querySelectorAll('.alpha-mega__panel');
-  if (nodes.length !== 5) return;
-  for (const slot of document.querySelectorAll('header .alpha-mega__panels')) {
-    slot.replaceChildren(...Array.from(nodes, node => node.cloneNode(true)));
-  }
-  source.remove();
-  document.dispatchEvent(new Event('lx-products'));
-}
-</script>
-<div hidden id="lx-source"><stl:dynamic onBeforeSend="var $ = window.jQuery;" onComplete="installProducts()">
-""" + MENU + """
-</stl:dynamic></div>
-"""
-    if 'Please send me a quote for' in html:
-        start = html.index('(() => {', html.index('<style>#fluentform_3'))
-        end = html.index('</script>', start)
-        html = (html[:start] + "document.addEventListener('lx-products', () => {" +
-                html[start:end] + "}, {once:true});" + html[end:])
-    html = html.replace('</header>', '</header><noscript><a href="product.html">All Products</a></noscript>')
-    return html.replace('</body>', block + '</body>')
-
-
-def configure(db, www):
+def configure(db, www, official):
     # 不改五个业务栏目的内容。临时增加展示栏目以测量全静态联动的代价。
     files = db.execute("select Id,RelatedFileName,CreatedFileFullName from siteserver_Template "
                        "where SiteId=1 and TemplateType='FileTemplate'").fetchall()
@@ -60,16 +31,19 @@ def configure(db, www):
     for template, source, page in files:
         path = www / 'Template' / source
         html = path.read_text(encoding='utf8')
+        if 'id="lx-source"' in html:
+            assert html.count(MENU) == 1
+            fixed.append(page)
+            continue
         if MENU not in html:
             assert 'Video unavailable' in html
             continue
         kinds = set(re.findall(r'<stl:contents channelIndex="lx-business-(\w+)"', html))
-        if not kinds:
-            fixed.append(page)
-            path.write_text(dynamic_menu(html), encoding='utf8')
-            continue
+        assert kinds, page
         group = aliases if html.lstrip().startswith('<stl:contents') else lists
         group.append(page)
+        if not official:
+            continue
         db.execute("update siteserver_Template set TemplateType='ChannelTemplate', "
                    "CreatedFileFullName='index.html' where Id=?", (template,))
         row = db.execute(
@@ -83,6 +57,9 @@ def configure(db, www):
         for kind in kinds | {'product'}:
             linked.setdefault(kind, []).append(row.lastrowid)
     assert (len(fixed), len(lists), len(aliases)) == (12, 7, 4)
+    if not official:
+        assert db.execute('select count(*) from siteserver_Channel where SiteId=1').fetchone() == (6,)
+        return fixed, lists, aliases
     db.execute('update siteserver_Channel set ChildrenCount=ChildrenCount+11 where Id=1')
     for kind, ids in linked.items():
         cid, raw = db.execute('select Id,ExtendValues from siteserver_Channel where SiteId=1 '
@@ -91,8 +68,6 @@ def configure(db, www):
         existing = cfg.get('createChannelIdsIfContentChanged') or ''
         cfg['createChannelIdsIfContentChanged'] = ','.join(filter(None, [existing, *map(str, ids)]))
         db.execute('update siteserver_Channel set ExtendValues=? where Id=?', (json.dumps(cfg), cid))
-    path = www / 'Template/Content/longxin-detail.html'
-    path.write_text(dynamic_menu(path.read_text(encoding='utf8')), encoding='utf8')
     db.commit()
     print('展示栏目', lists, '旧地址', aliases, '固定页', len(fixed), flush=True)
     return fixed, lists, aliases
@@ -101,25 +76,36 @@ def configure(db, www):
 def main():
     if not __debug__:
         raise RuntimeError('请启用断言')
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--official', action='store_true', help='在官方对照程序集模拟额外展示栏目')
+    official = parser.parse_args().official
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ART, prefix='p43-') as tmp:
-        runtime, official = prepare_official(Path(tmp), OUT)
+        if official:
+            runtime, build = prepare_official(Path(tmp), OUT)
+        else:
+            runtime = copy_runtime(Path(tmp))
+            build = BUILD
+            EDITOR_OUT.mkdir(exist_ok=True)
+            migrate(runtime, '--auto-upgrade')
+            migrate(runtime, '--auto-upgrade')
         for name in ('SSCMS.Core.dll', 'SSCMS.Web.dll', 'SSCMS.dll', 'Datory.dll'):
-            shutil.copy2(official / name, runtime / name)
+            shutil.copy2(build / name, runtime / name)
         www = runtime / 'wwwroot'
         with closing(sqlite3.connect(runtime / 'database.sqlite')) as db:
             # 官方对照版不提供本项目的私有表单限制，启动前清空临时库内的询盘。
             db.execute('delete from siteserver_FormData')
-            pages = configure(db, www)
-            with server(runtime, BUILD, 'official', OUT) as api:
+            db.commit()
+            pages = configure(db, www, official)
+            with server(runtime, BUILD, 'official' if official else 'current', OUT) as api:
                 product, = db.execute("select Id from siteserver_Channel where SiteId=1 "
                                       "and IndexName='lx-business-product'").fetchone()
                 editor = f'cms/editor?siteId=1&channelId={product}&contentId='
-                token = api(editor + '0')['csrfToken']
-                assert api('cms/create/createPage/all', dict(siteId=1), token)['value']
-                wait_for_generation(api)
-                print('官方整站生成完成', flush=True)
-                verify(api, db, www, pages, editor, product)
+                if official:
+                    token = api(editor + '0')['csrfToken']
+                    assert api('cms/create/createPage/all', dict(siteId=1), token)['value']
+                    wait_for_generation(api)
+                verify(api, db, www, pages, editor, product, official)
             assert db.execute('pragma integrity_check').fetchone() == ('ok',)
 
 
@@ -152,7 +138,7 @@ def editor_update(api, editor, item, title, checked, body):
     wait_for_generation(api)
 
 
-def verify(api, db, www, pages, editor, product):
+def verify(api, db, www, pages, editor, product, official):
     fixed, lists, aliases = pages
     table, = db.execute('select TableName from siteserver_Site where Id=1').fetchone()
     assert table.isidentifier()
@@ -162,7 +148,17 @@ def verify(api, db, www, pages, editor, product):
                        (product, source)).fetchone()
     other = next(p for p in www.glob('longxin-*.html') if p.name != f'longxin-{item}.html'
                  and 'lx-source' in p.read_text(encoding='utf8'))
-    stable = {p: p.read_bytes() for p in [other, *(www / f for f in fixed)]}
+    # METALEX 的旧编号是静态跳转页，由旧网址兼容逻辑维护。
+    redirects = {p: p.read_bytes() for p in www.glob('longxin-*.html')
+                 if b'<!--longxin-metalex-alias-->' in p.read_bytes()}
+
+    def history():
+        return {p.name: p.stat().st_mtime_ns for p in www.glob('longxin-*.html')
+                if p.name != f'longxin-{item}.html' and p not in redirects}
+
+    stable = history()
+    assert stable
+    print('跟踪其余详情文件', len(stable), flush=True)
     marker = 'P43-' + uuid.uuid4().hex
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -190,7 +186,8 @@ def verify(api, db, www, pages, editor, product):
             checked = step != 'offline'
             body = '' if step == 'empty' else original
             editor_update(api, editor, item, title, checked, body)
-            assert all(path.read_bytes() == data for path, data in stable.items())
+            assert history() == stable
+            assert all(p.read_bytes() == old for p, old in redirects.items())
             rows = menu(www)
             assert len(rows) == (88 if checked else 86)
             assert [t for key, t, _ in rows if key == str(item)] == ([title]*2 if checked else [])
@@ -210,10 +207,14 @@ def verify(api, db, www, pages, editor, product):
                 assert card and title in card.get_text()
             else:
                 assert card is None
-            assert (www / f'longxin-{item}.html').exists() == checked
+            assert (www / f'longxin-{item}.html').exists() == (checked and (official or bool(body)))
             response = page.goto(BASE + '/' + DETAIL, wait_until='networkidle')
             if checked and body:
                 assert response.status == 200 and title in page.locator('main h1').inner_text()
+            elif not official:
+                assert response.status == 404 and not (www / DETAIL).exists()
+                assert marker not in page.content()
+                print(step, '旧地址文件已清除，HTTP', response.status, flush=True)
             else:
                 assert marker not in page.content()
                 print(step, '旧网址响应', response.status, '正文长度',

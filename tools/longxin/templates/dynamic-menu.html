@@ -1,0 +1,17 @@
+<script>
+function lxInstallProducts() {
+  const source = document.getElementById('lx-source');
+  const panels = source.querySelectorAll('.alpha-mega__panel');
+  if (panels.length !== 5) return;
+  for (const slot of document.querySelectorAll('header .alpha-mega__panels')) {
+    slot.replaceChildren(...Array.from(panels, panel => panel.cloneNode(true)));
+  }
+  source.remove();
+  document.dispatchEvent(new Event('lx-products'));
+}
+</script>
+<div hidden id="lx-source">
+  <stl:dynamic onBeforeSend="var $ = window.jQuery;" onComplete="lxInstallProducts()">
+    __MENU__
+  </stl:dynamic>
+</div>

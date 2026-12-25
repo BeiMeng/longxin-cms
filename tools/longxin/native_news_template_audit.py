@@ -153,7 +153,12 @@ def catalog_snapshot(www, templates):
         page = BeautifulSoup((www / name).read_text(encoding='utf8'), 'html.parser')
         menu = [(a['data-model-id'], a['href'], a.get_text(strip=True))
                 for a in page.select('header [data-model-id]')]
-        assert menu or name == 'reference-6860776e5611.html', name
+        if page.select_one('#lx-source'):
+            assert not menu and len(page.select('header .lx-fallback')) == 2
+            # 动态页由 native_menu_audit.py 在浏览器中逐项核对型号。
+            menu = None
+        else:
+            assert menu or name == 'reference-6860776e5611.html', name
         products = [(n.get('id'), ' '.join(n.get_text(' ', strip=True).split()),
                      n.img['src'] if n.img else '', [a.get('href') for a in n.select('a')])
                     for n in page.select('main .lx-card')]
@@ -204,7 +209,12 @@ def main():
                     assert '@@BUSINESS:' not in text and '__FILTER__' not in text
                 assert snapshot(www) == baseline
                 assert other_lists(www) == others
-                assert catalog_snapshot(www, all_templates) == catalog
+                updated = catalog_snapshot(www, all_templates)
+                assert sum(menu is None for menu, _ in updated.values()) == 12
+                for name, (menu, cards) in updated.items():
+                    assert cards == catalog[name][1]
+                    if menu is not None:
+                        assert menu == catalog[name][0]
             with server(runtime, BUILD, 'after', OUT) as api:
                 capture('restored', len(baseline), OUT)
                 check_blog_and_quote()

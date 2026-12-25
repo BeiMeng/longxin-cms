@@ -76,7 +76,7 @@ def publish(api, db, www):
     table, = db.execute('select TableName from siteserver_Site where Id=1').fetchone()
     assert table.isidentifier()
     item = 0
-    existing = next(p for p in www.glob('longxin-*.html') if 'data-model-id=' in
+    existing = next(p for p in www.glob('longxin-*.html') if 'lx-source' in
                     p.read_text(encoding='utf8'))
     previous = existing.read_bytes()
 

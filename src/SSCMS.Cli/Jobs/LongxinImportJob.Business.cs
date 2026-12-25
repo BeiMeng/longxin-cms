@@ -278,6 +278,7 @@ namespace SSCMS.Cli.Jobs
                 if (html.Contains("longxin-detail-article"))
                     html = LongxinContentMigration.UpgradeDetailImage(html);
                 html = NativeListTemplates.Layout(html, page);
+                html = NativeListTemplates.DynamicMenu(html, page);
                 if (current != html) changes.Add((template, current, html));
             }
 
@@ -303,7 +304,7 @@ namespace SSCMS.Cli.Jobs
             _cache.Clear();
         }
 
-        private const int TemplateVersion = 10;
+        private const int TemplateVersion = 11;
         private const string VersionKey = "LongxinTemplateVersion";
 
         private async Task GenerateBusinessAsync(Site site, bool unifiedDetails, bool restoring = false)
@@ -311,7 +312,9 @@ namespace SSCMS.Cli.Jobs
             if (unifiedDetails)
             {
                 await UpgradeTemplatesAsync(site);
-                await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
+                // 从版本 10 升级只更新菜单，保留后台调整过的栏目联动设置。
+                if (restoring || site.Get<int>(VersionKey) < 10 || !_autoUpgrade)
+                    await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
                 _cache.Clear();
             }
             await _create.ExecuteAsync(site.Id, CreateType.All);
