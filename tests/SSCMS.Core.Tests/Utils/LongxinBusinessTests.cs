@@ -67,32 +67,9 @@ namespace SSCMS.Core.Tests.Utils
             Assert.Equal("longxin-197.html", LongxinBusiness.DetailUrl(item));
         }
 
-        [Theory]
-        [InlineData("product")]
-        [InlineData("news")]
-        [InlineData("blog")]
-        [InlineData("case")]
-        public void AllArticleEditorsExposeNativeVideoAndAttachmentFields(string kind)
-        {
-            var styles = new[] { new TableStyle { AttributeName = "Body" },
-                new TableStyle { AttributeName = "VideoUrl" }, new TableStyle { AttributeName = "FileUrl" } };
-            Assert.Equal(3, LongxinEditing.GetBusinessStyles(kind, styles).Count);
-        }
-
         [Fact]
-        public void BusinessEditorExposesBodyAndHidesLegacyFragmentConfiguration()
+        public void BusinessModelContainsFiveCategories()
         {
-            var item = new Content();
-            item.Set("LongxinBusinessRecord", true);
-            item.Set("LongxinKind", "blog");
-            var styles = new List<TableStyle> {
-                new TableStyle { AttributeName = "Title" }, new TableStyle { AttributeName = "Body" },
-                new TableStyle { AttributeName = "Text" }, new TableStyle { AttributeName = "LongxinDetail" },
-                new TableStyle { AttributeName = "LongxinTags" }
-            };
-            var actual = LongxinEditing.GetStyles(item, styles);
-            Assert.Contains(actual, x => x.AttributeName == "Body");
-            Assert.DoesNotContain(actual, x => x.AttributeName == "Text" || x.AttributeName == "LongxinDetail");
             Assert.Equal(5, LongxinBusiness.Categories.Count);
         }
     }

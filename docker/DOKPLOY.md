@@ -128,7 +128,7 @@ DNS 指向服务器，外部 HTTPS 由 Dokploy/Traefik 提供。
 
 ## 4. 验收及后续更新
 
-### 已部署站点的自动模板升级
+### 已部署站点的原生编辑器配置和模板升级
 
 继续使用原有挂载、`SSCMS_DATABASE_TYPE=SQLite` 和原有 `SSCMS_SECURITY_KEY`。
 保持单副本和 `stop-first`，不要覆盖 Dokploy 的默认启动命令。更新前备份
@@ -141,7 +141,14 @@ DNS 指向服务器，外部 HTTPS 由 Dokploy/Traefik 提供。
 dotnet /opt/longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade
 ```
 
-升级仅处理标记为 `LongxinManaged` 和 `LongxinUnifiedDetails` 的站点。
+启动命令先为同时标记 `LongxinManaged` 和 `LongxinBusinessOnly` 的站点补充原生栏目字段配置。
+即使日志显示模板版本 4 跳过升级，字段检查仍会执行。标准五类站点首次通常补充 16 项，
+再次运行不会重复写入。已有显式字段和继承样式会保留。字段迁移不需要执行整站生成。
+若禁用自动升级，请在启动新版 Web 前，从挂载正确的容器工作目录 `/app` 手动执行
+`dotnet /opt/longxin-cli/SSCMS.Cli.dll longxin import --upgrade-editor-fields --site=1`，
+把 1 换成实际站点 ID。可先追加 `--preview` 查看待补数量。旧片段模型需先升级到五类业务模型。
+
+模板升级仅处理标记为 `LongxinManaged` 和 `LongxinUnifiedDetails` 的站点。
 版本 1 对通用详情模板及旧网址的详情模板进行检查，先把待修改模板的原文写入
 SSCMS 模板修订历史，再逐个替换封面标签。新闻、博客和客户案例保留正文图片，
 产品保留主图。版本 2 在生成页面时按现有产品分类更新顶部菜单。

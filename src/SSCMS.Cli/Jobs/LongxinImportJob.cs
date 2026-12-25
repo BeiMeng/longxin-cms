@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Datory;
+using Longxin.Migration;
 using Mono.Options;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -35,6 +36,8 @@ namespace SSCMS.Cli.Jobs
         private bool _update;
         private bool _upgradeDetailImages;
         private bool _autoUpgrade;
+        private bool _editorFields;
+        private bool _preview;
         private bool _help;
 
         public LongxinImportJob(IDatabaseManager db, IPathManager paths, ICreateManager create, ICacheManager cache)
@@ -44,6 +47,8 @@ namespace SSCMS.Cli.Jobs
             _create = create;
             _cache = cache;
             _options = new OptionSet {
+                { "upgrade-editor-fields", "只补充原生编辑器字段配置", v => _editorFields = v != null },
+                { "preview", "仅预览编辑器缺少的配置数量", v => _preview = v != null },
                 { "auto-upgrade", "按版本升级已安装的龙鑫站点", v => _autoUpgrade = v != null },
                 { "upgrade-detail-images", "仅升级龙鑫详情封面并重新生成页面", v => _upgradeDetailImages = v != null },
                 { "manifest=", "迁移清单路径", v => _manifest = v },
@@ -57,6 +62,7 @@ namespace SSCMS.Cli.Jobs
 
         public async Task WriteUsageAsync(IConsoleUtils console)
         {
+            await console.WriteLineAsync("sscms longxin import --upgrade-editor-fields --site=<id> [--preview]");
             await console.WriteLineAsync("sscms longxin import --auto-upgrade");
             await console.WriteLineAsync("sscms longxin import --upgrade-detail-images --site=<id>");
             await console.WriteLineAsync("sscms longxin import --manifest=<manifest.json> [--site=<id>] [--update] [--package=<directory>]");
@@ -67,6 +73,19 @@ namespace SSCMS.Cli.Jobs
             if (!CliUtils.ParseArgs(_options, context.Args)) return;
             using var console = new ConsoleUtils(false);
             if (_help) { await WriteUsageAsync(console); return; }
+            if (_preview && !_editorFields)
+                throw new ArgumentException("--preview 仅用于 --upgrade-editor-fields");
+            if (_editorFields)
+            {
+                var target = _siteId > 0 ? await _db.SiteRepository.GetAsync(_siteId) : null;
+                if (target == null || !target.Get<bool>("LongxinManaged") ||
+                    !target.Get<bool>("LongxinBusinessOnly"))
+                    throw new ArgumentException("请使用 --site 指定采用五类业务模型的龙鑫站点");
+                var count = await NativeEditorFields.ApplyAsync(_db, target, _preview);
+                var action = _preview ? "待补充" : "已补充";
+                await console.WriteLineAsync($"站点 {target.Id} 原生编辑字段{action} {count} 项。");
+                return;
+            }
             if (_autoUpgrade)
             {
                 await UpgradeManagedSitesAsync(console);
@@ -333,6 +352,7 @@ namespace SSCMS.Cli.Jobs
             site = await _db.SiteRepository.GetAsync(site.Id);
             await LongxinNavigation.OrganizeAsync(_db, site);
             _cache.Clear();
+            await NativeEditorFields.ApplyAsync(_db, site);
             await _create.ExecuteAsync(site.Id, CreateType.All, 0, 0, 0, 0);
             await console.WriteSuccessAsync($"原生模板已恢复到站点 {site.Id}");
         }

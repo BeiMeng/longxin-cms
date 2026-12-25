@@ -8,6 +8,7 @@ RUN dotnet restore "src/SSCMS.Web/SSCMS.Web.csproj"
 COPY ["src/SSCMS.Cli/SSCMS.Cli.csproj", "src/SSCMS.Cli/"]
 RUN dotnet restore "src/SSCMS.Cli/SSCMS.Cli.csproj"
 COPY src/ ./src/
+COPY tools/longxin/NativeEditorFields.cs ./tools/longxin/
 RUN dotnet publish "src/SSCMS.Cli/SSCMS.Cli.csproj" \
     -c Release --no-restore -o /opt/longxin-cli /p:UseAppHost=false
 RUN dotnet publish "src/SSCMS.Web/SSCMS.Web.csproj" \

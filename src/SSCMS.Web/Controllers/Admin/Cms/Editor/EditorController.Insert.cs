@@ -36,11 +36,6 @@ namespace SSCMS.Web.Controllers.Admin.Cms.Editor
             var content = await _pathManager.EncodeContentAsync(site, channel, request.Content, excludeUrlPrefix);
 
             content.SiteId = site.Id;
-            if (site.Get<bool>("LongxinBusinessOnly"))
-            {
-                content.Set("LongxinBusinessRecord", true);
-                content.Set("LongxinKind", LongxinBusiness.Kind(channel));
-            }
             content.ChannelId = channel.Id;
             content.AdminId = _authManager.AdminId;
             content.LastEditAdminId = _authManager.AdminId;

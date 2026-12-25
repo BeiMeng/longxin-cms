@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Datory;
+using Longxin.Migration;
 using Newtonsoft.Json.Linq;
 using SSCMS.Cli.Abstractions;
 using SSCMS.Core.Utils;
@@ -114,6 +115,7 @@ namespace SSCMS.Cli.Jobs
                     await _db.TableStyleRepository.InsertAsync(new List<int> { channel.Id }, style);
                 }
             }
+            var kindsByChannel = channels.ToDictionary(pair => pair.Value.Id, pair => pair.Key);
             var byKey = oldRecords.Where(x => !string.IsNullOrEmpty(x.Source)).GroupBy(x => x.Source).ToDictionary(x => x.Key, x => x.First());
             var keep = new HashSet<int>(); var order = manifest["records"].Count();
             foreach (var item in manifest["records"])
@@ -137,7 +139,6 @@ namespace SSCMS.Cli.Jobs
                     content.Checked = true; content.CheckedLevel = 1;
                 }
                 content.SiteId = site.Id; content.ChannelId = channels[kind].Id; content.Source = key;
-                content.Set("LongxinKind", kind); content.Set("LongxinBusinessRecord", true);
                 if (unifiedDetails)
                 {
                     content.TemplateId = 0;
@@ -199,6 +200,9 @@ namespace SSCMS.Cli.Jobs
             site.Set("LongxinDefaultChannelId", channels["product"].Id); site.IsCreateWithJQuery = false;
             await _db.SiteRepository.UpdateAsync(site);
 
+            _cache.Clear();
+            await NativeEditorFields.ApplyAsync(_db, site);
+
             foreach (var definition in manifest["forms"])
             {
                 var key = (string)definition["key"];
@@ -231,7 +235,7 @@ namespace SSCMS.Cli.Jobs
                 if (template.Id == 0) template.Id = await _db.TemplateRepository.InsertAsync(template);
                 var detailKey = (string)manifest["details"]?[file];
                 var html = unifiedDetails && !string.IsNullOrEmpty(detailKey) && byKey.TryGetValue(detailKey, out var record)
-                    ? LongxinContentMigration.BindDetailTemplate(detailHtml, detailKey, record.Get<string>("LongxinKind"))
+                    ? LongxinContentMigration.BindDetailTemplate(detailHtml, detailKey, kindsByChannel[record.ChannelId])
                     : "<stl:longxin page=\"" + file + "\"></stl:longxin>";
                 await _paths.WriteContentToTemplateFileAsync(site, template, html, 0);
             }
@@ -247,7 +251,10 @@ namespace SSCMS.Cli.Jobs
             foreach (var id in await _db.SiteRepository.GetSiteIdsAsync())
             {
                 var site = await _db.SiteRepository.GetAsync(id);
-                if (!site.Get<bool>("LongxinManaged") || !site.Get<bool>("LongxinUnifiedDetails")) continue;
+                if (!site.Get<bool>("LongxinManaged")) continue;
+                var added = await NativeEditorFields.ApplyAsync(_db, site);
+                if (added > 0) await console.WriteLineAsync($"站点 {id} 已补充 {added} 项原生字段配置。");
+                if (!site.Get<bool>("LongxinUnifiedDetails")) continue;
                 var version = site.Get<int>(versionKey);
                 if (version >= 4)
                 {

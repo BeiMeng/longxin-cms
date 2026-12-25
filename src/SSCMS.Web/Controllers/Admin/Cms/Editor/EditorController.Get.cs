@@ -64,14 +64,6 @@ namespace SSCMS.Web.Controllers.Admin.Cms.Editor
             }
 
             var relatedFields = new Dictionary<int, List<Cascade<int>>>();
-            if (site.Get<bool>("LongxinBusinessOnly"))
-            {
-                content.Set("LongxinKind", LongxinBusiness.Kind(channel));
-                content.Set("LongxinBusinessRecord", true);
-                styles = LongxinEditing.GetBusinessStyles(LongxinBusiness.Kind(channel), styles);
-            }
-            else if (site.Get<bool>("LongxinManaged") && request.ContentId > 0)
-                styles = LongxinEditing.GetStyles(content, styles);
 
             foreach (var style in styles)
             {

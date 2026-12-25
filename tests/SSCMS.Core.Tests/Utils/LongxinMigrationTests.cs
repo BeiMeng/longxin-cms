@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using SSCMS.Enums;
 using SSCMS.Core.StlParser.StlElement;
 using SSCMS.Core.Utils;
 using SSCMS.Models;
@@ -25,28 +23,6 @@ namespace SSCMS.Core.Tests.Utils
             Assert.Equal(category, actual.Category);
             Assert.Equal(internalNode, actual.Internal);
             Assert.DoesNotContain("--list-", actual.Label);
-        }
-
-        [Fact]
-        public void ProductEditorHidesMarkupAndUnusedFieldsWithoutMutatingSharedStyles()
-        {
-            var content = new Content { Body = "{{lx:Title}}{{lx:Text}}{{lx:ImageUrl2}}" };
-            content.Set("LongxinKind", "card");
-            content.Set("LongxinProduct", true);
-            var styles = new List<TableStyle> {
-                new TableStyle { AttributeName = "Title", DisplayName = "标题" },
-                new TableStyle { AttributeName = "Text", DisplayName = "Text · 原文字" },
-                new TableStyle { AttributeName = "ImageUrl2" },
-                new TableStyle { AttributeName = "Body" },
-                new TableStyle { AttributeName = "LongxinKeywords" },
-                new TableStyle { AttributeName = "LongxinDetail", InputType = InputType.TextEditor }
-            };
-            var actual = LongxinEditing.GetStyles(content, styles);
-            Assert.Contains(actual, x => x.AttributeName == "Title" && x.DisplayName == "产品型号");
-            Assert.Contains(actual, x => x.AttributeName == "Text" && x.DisplayName == "圆管加工范围");
-            Assert.Contains(actual, x => x.AttributeName == "LongxinDetail");
-            Assert.DoesNotContain(actual, x => x.AttributeName == "Body" || x.AttributeName == "ImageUrl2");
-            Assert.Equal("标题", styles[0].DisplayName);
         }
 
         [Fact]

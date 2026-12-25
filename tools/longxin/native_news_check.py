@@ -26,13 +26,8 @@ OUT = ART / 'native-news-report'
 
 
 def prepare(root):
-    config = json.loads((SOURCE / 'sscms.json').read_text(encoding='utf-8-sig'))
-    if any(k.upper().startswith(('SSCMS_', 'DATABASE__', 'REDIS__')) for k in os.environ):
-        raise ValueError('请移除可能覆盖本地数据库的环境变量后重试')
-    if (config['Database']['ConnectionString'] != 'Data Source=~/database.sqlite;Version=3;'
-            or config['Redis']['ConnectionString']):
-        raise ValueError('仅支持本地独立 SQLite 配置')
-    src, runtime = root / 'src-copy', root / 'runtime'
+    runtime = copy_runtime(root)
+    src = root / 'src-copy'
     subprocess.run(['git', 'clone', '--quiet', '--local', str(CMS), str(src)], check=True)
     subprocess.run(['git', '-C', src, 'checkout', '--quiet', '--detach',
                     '847e4233fc693843a12fceb1e6a8b990df2e5f6e'], check=True)
@@ -44,6 +39,17 @@ def prepare(root):
     with (OUT / 'build.log').open('w') as log:
         subprocess.run(['dotnet', 'build', project / 'AdminCheck.csproj', '-c', 'Release',
                         '-v', 'quiet'], check=True, stdout=log, stderr=subprocess.STDOUT)
+    return runtime, project / 'bin/Release/net8.0'
+
+
+def copy_runtime(root):
+    config = json.loads((SOURCE / 'sscms.json').read_text(encoding='utf-8-sig'))
+    if any(k.upper().startswith(('SSCMS_', 'DATABASE__', 'REDIS__')) for k in os.environ):
+        raise ValueError('请移除可能覆盖本地数据库的环境变量后重试')
+    if (config['Database']['ConnectionString'] != 'Data Source=~/database.sqlite;Version=3;'
+            or config['Redis']['ConnectionString']):
+        raise ValueError('仅支持本地独立 SQLite 配置')
+    runtime = root / 'runtime'
     shutil.copytree(SOURCE, runtime, ignore=shutil.ignore_patterns(
         'database.sqlite*', '*.log', 'backups', '.admin-check-session.json'))
     with closing(sqlite3.connect((SOURCE / 'database.sqlite').as_uri() + '?mode=ro',
@@ -51,11 +57,11 @@ def prepare(root):
                                      runtime / 'database.sqlite')) as db:
         origin.backup(db)
         assert db.execute('pragma integrity_check').fetchone() == ('ok',)
-    return runtime, project / 'bin/Release/net8.0'
+    return runtime
 
 
 @contextmanager
-def server(runtime, build, phase):
+def server(runtime, build, phase, output=OUT):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 5090))
     session = runtime / '.admin-check-session.json'
@@ -73,7 +79,7 @@ def server(runtime, build, phase):
         with opener.open(req, timeout=30) as response:
             return json.load(response)
 
-    with (OUT / (phase + '.log')).open('w') as log:
+    with (output / (phase + '.log')).open('w') as log:
         process = subprocess.Popen(['dotnet', 'SSCMS.Web.dll', '--urls', BASE], cwd=runtime,
                                    stdout=log, stderr=subprocess.STDOUT)
         try:

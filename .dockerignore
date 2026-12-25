@@ -26,7 +26,10 @@ README.md
 
 # 本地运行目录、备份和凭据不得进入构建上下文。
 artifacts/
-tools/
+tools/**
+!tools/longxin/
+tools/longxin/**
+!tools/longxin/NativeEditorFields.cs
 tests/
 build*/
 dist/

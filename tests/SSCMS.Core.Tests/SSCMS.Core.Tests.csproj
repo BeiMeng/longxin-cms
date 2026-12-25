@@ -29,6 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../tools/longxin/NativeEditorFields.cs" Link="Migration/NativeEditorFields.cs" />
     <ProjectReference Include="..\SSCMS.Tests\SSCMS.Tests.csproj" />
   </ItemGroup>
 
