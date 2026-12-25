@@ -1,5 +1,4 @@
 using System;
-using SSCMS.Core.StlParser.StlElement;
 using SSCMS.Core.Utils;
 using SSCMS.Models;
 using Xunit;
@@ -23,57 +22,6 @@ namespace SSCMS.Core.Tests.Utils
             Assert.Equal(category, actual.Category);
             Assert.Equal(internalNode, actual.Internal);
             Assert.DoesNotContain("--list-", actual.Label);
-        }
-
-        [Fact]
-        public void EditingProductImageUpdatesLazyImageAndDropsObsoleteResponsiveSources()
-        {
-            var content = new Content { Checked = true, ImageUrl = "new.webp",
-                Body = "<img src=\"{{lx:ImageUrl}}\" data-src=\"{{lx:ImageUrl2}}\" srcset=\"old.webp 800w\">" };
-            content.Set("LongxinProduct", true);
-            content.Set("LongxinOriginalImage", "old.webp");
-            content.Set("ImageUrl2", "old.webp");
-            var html = StlLongxin.RenderRecord(content);
-            Assert.Contains("data-src=\"new.webp\"", html);
-            Assert.DoesNotContain("old.webp", html);
-        }
-        [Fact]
-        public void SeoTitleDoesNotOverwriteSvgAccessibleNames()
-        {
-            var html = "<head><title>Old</title></head><body><svg><title>Expand FAQ</title></svg></body>";
-            var result = StlLongxin.SetPageTitle(html, "New & $1");
-            Assert.Contains("<title>New &amp; $1</title>", result);
-            Assert.Contains("<svg><title>Expand FAQ</title></svg>", result);
-        }
-        [Fact]
-        public void RenderRecordEncodesFieldsWithoutChangingLayout()
-        {
-            var record = new Content { Checked = true, Title = "A & B <script>",
-                Body = "<h1 class=\"hero\">{{lx:Title}}</h1><img src=\"{{lx:ImageUrl}}\">",
-                ImageUrl = "photo.webp\" onerror=\"alert(1)" };
-            var result = StlLongxin.RenderRecord(record);
-            Assert.Contains("<h1 class=\"hero\">A &amp; B &lt;script&gt;</h1>", result);
-            Assert.Contains("&quot; onerror=&quot;", result);
-            Assert.DoesNotContain("src=\"photo.webp\" onerror", result);
-        }
-
-        [Fact]
-        public void RenderRecordOmitsUnpublishedContent()
-        {
-            Assert.Equal(string.Empty, StlLongxin.RenderRecord(new Content { Checked = false, Body = "secret" }));
-        }
-
-        [Fact]
-        public void UploadedMediaPathsExpandForRootAndSubdirectorySites()
-        {
-            var content = new Content { ImageUrl = "@/upload/photo.webp", Title = "literal @/ remains" };
-            content.Set("Media", "@/upload/a.webp 400w, @/upload/b.webp 800w");
-            content.Set("LongxinDetail", "<img src=\"@/upload/detail.webp\">");
-            StlLongxin.ExpandMediaPaths(content, "/catalog/");
-            Assert.Equal("/catalog/upload/photo.webp", content.ImageUrl);
-            Assert.Equal("/catalog/upload/a.webp 400w, /catalog/upload/b.webp 800w", content.Get<string>("Media"));
-            Assert.Contains("/catalog/upload/detail.webp", content.Get<string>("LongxinDetail"));
-            Assert.Equal("literal @/ remains", content.Title);
         }
 
         [Theory]
@@ -192,17 +140,6 @@ namespace SSCMS.Core.Tests.Utils
         public void DetailBindingRejectsUnexpectedSourceExpressions()
         {
             Assert.Throws<ArgumentException>(() => LongxinContentMigration.BindDetailTemplate("", "' OR 1=1", "news"));
-        }
-
-        [Fact]
-        public void CompletedDetailEnablesCorrectCardLink()
-        {
-            var content = new Content { Id = 42, Checked = true,
-                Body = "<a data-lx-incomplete=\"true\" aria-disabled=\"true\">Details</a>" };
-            content.Set("LongxinDetail", "<p>Product details</p>");
-            var html = StlLongxin.RenderRecord(content);
-            Assert.Contains("longxin-42.html", html);
-            Assert.DoesNotContain("aria-disabled", html);
         }
 
         private static Form Definition() => new Form {

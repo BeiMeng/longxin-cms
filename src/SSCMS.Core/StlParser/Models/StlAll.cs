@@ -8,7 +8,6 @@ namespace SSCMS.Core.StlParser.Models
     {
         public static SortedList<string, Type> Elements => new SortedList<string, Type>
         {
-            { StlLongxin.ElementName, typeof(StlLongxin) },
             {
                 StlA.ElementName,
                 typeof(StlA)

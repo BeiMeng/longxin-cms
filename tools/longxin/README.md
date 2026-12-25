@@ -134,7 +134,9 @@ dotnet artifacts/longxin-migrator/Longxin.Migrator.dll --help
 旧站的懒加载属性、响应式候选和重复 `noscript` 图片只在入库阶段清理。
 运行时不在通用 `PathManager` 中增加站点专用逻辑。原有页面中的正文使用原生内容解码接口读取；
 所有业务详情使用 `<stl:content type="Body">`、`{Content.Title}`、`<stl:file>` 等原生标签，旧地址也使用相同模板。
-旧的 `stl:longxin` 注册仍保留用于兼容，升级后的标准模板已不再引用该标签。
+[P7.3 已移除自定义标签](../../docs/refactor/14-恢复官方模板解析.md)。官版解析器不支持 `stl:longxin`。
+使用新 Web 前请先运行配套工具的 `--auto-upgrade`。若工具报告旧模型或无法转换的旧标签，
+保留备份并先完成迁移。不要直接启动新版 Web 生成旧模板。
 
 首次升级现有站点前停止服务并备份数据库及模板，然后发布 Web／迁移工具，执行下面「模板和重新导入」
 中的导入命令，最后启动服务。导入会一次性转换已有业务记录，并保留运营人员修改过的正文；

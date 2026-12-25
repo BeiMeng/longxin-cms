@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using SSCMS.Services;
@@ -78,6 +79,8 @@ internal sealed partial class SiteMigration
                         !file.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
                         !File.Exists(Path.Combine(bundle, "business-pages", file)))
                         throw new ArgumentException("清单中的页面路径无效或模板文件缺失");
+                    if (!NativeListTemplates.Pages.Contains(file))
+                        NativeListTemplates.DetailSource(manifest, file);
                 }
                 await ImportBusinessAsync(manifest, bundle);
                 break;

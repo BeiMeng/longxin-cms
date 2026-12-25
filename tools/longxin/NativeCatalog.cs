@@ -64,11 +64,16 @@ namespace Longxin.Migration
             return html;
         }
 
+        public static void RequireNative(string html, string page)
+        {
+            if (Regex.IsMatch(html, @"</?stl:longxin\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                throw new InvalidDataException($"请先核对旧版自定义模板 {page}，仍含 stl:longxin");
+        }
+
         public static string Layout(string html, string page)
         {
+            RequireNative(html, page);
             if (html.Contains(Menu)) return html;
-            if (html.Contains("<stl:longxin", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"请先核对旧版自定义模板 {page}");
 
             html = LongxinPublishing.ContactLinks(html);
             // 仅在迁移时提取分类导航和样式，后续页面生成直接解析公共包含文件。

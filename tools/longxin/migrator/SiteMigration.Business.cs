@@ -248,10 +248,10 @@ namespace Longxin.Migration
                             NativeListTemplates.Layout(await NativeListTemplates.LoadAsync(root, file), file), 0);
                     continue;
                 }
-                var detailKey = (string)manifest["details"]?[file];
-                var html = unifiedDetails && !string.IsNullOrEmpty(detailKey) && byKey.TryGetValue(detailKey, out var record)
-                    ? LongxinContentMigration.BindDetailTemplate(detailHtml, detailKey, kindsByChannel[record.ChannelId])
-                    : "<stl:longxin page=\"" + file + "\"></stl:longxin>";
+                var detailKey = NativeListTemplates.DetailSource(manifest, file);
+                var record = byKey[detailKey];
+                var html = LongxinContentMigration.BindDetailTemplate(
+                    detailHtml, detailKey, kindsByChannel[record.ChannelId]);
                 await _paths.WriteContentToTemplateFileAsync(site, template, html, 0);
             }
             _cache.Clear();
@@ -310,6 +310,17 @@ namespace Longxin.Migration
         private const int TemplateVersion = 11;
         private const string VersionKey = "LongxinTemplateVersion";
 
+        private static async Task CheckTemplatesAsync(string root)
+        {
+            var directory = Path.Combine(root, "Template");
+            foreach (var path in Directory.EnumerateFiles(directory, "longxin-*.html", SearchOption.AllDirectories))
+                NativeListTemplates.RequireNative(await File.ReadAllTextAsync(path), Path.GetRelativePath(root, path));
+
+            var menu = Path.Combine(root, NativeListTemplates.MenuFile);
+            if (File.Exists(menu))
+                NativeListTemplates.RequireNative(await File.ReadAllTextAsync(menu), NativeListTemplates.MenuFile);
+        }
+
         private async Task GenerateBusinessAsync(Site site, bool unifiedDetails, bool restoring = false)
         {
             if (unifiedDetails)
@@ -320,6 +331,7 @@ namespace Longxin.Migration
                     await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
                 _cache.Clear();
             }
+            await CheckTemplatesAsync(await _paths.GetSitePathAsync(site));
             await _create.ExecuteAsync(site.Id, CreateType.All);
             // 生成失败时保留原版本，下次启动可重试。
             if (unifiedDetails && site.Get<int>(VersionKey) < TemplateVersion)
@@ -335,10 +347,13 @@ namespace Longxin.Migration
             {
                 var site = await _db.SiteRepository.GetAsync(id);
                 if (!site.Get<bool>("LongxinManaged")) continue;
+                if (!site.Get<bool>("LongxinUnifiedDetails"))
+                    throw new InvalidOperationException($"站点 {id} 仍使用旧模型，请先完成统一详情迁移");
+                var version = site.Get<int>(VersionKey);
+                if (version >= TemplateVersion)
+                    await CheckTemplatesAsync(await _paths.GetSitePathAsync(site));
                 var added = await NativeEditorFields.ApplyAsync(_db, site);
                 if (added > 0) Console.WriteLine($"站点 {id} 已补充 {added} 项原生字段配置。");
-                if (!site.Get<bool>("LongxinUnifiedDetails")) continue;
-                var version = site.Get<int>(VersionKey);
                 if (version >= TemplateVersion)
                 {
                     Console.WriteLine($"龙鑫站点 {id} 模板版本 {version}，跳过升级。");
@@ -352,6 +367,7 @@ namespace Longxin.Migration
 
         private async Task UpgradeDetailImagesAsync(Site site)
         {
+            await CheckTemplatesAsync(await _paths.GetSitePathAsync(site));
             var detail = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(
                 site.Id, TemplateType.ContentTemplate, "LONX · Detail");
             if (detail == null) throw new InvalidOperationException("未找到龙鑫详情模板");

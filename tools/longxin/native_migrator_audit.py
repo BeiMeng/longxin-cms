@@ -46,14 +46,32 @@ def main():
             before = list(db.iterdump())
             check(runtime, 1, '--template', template, '--site=1', message='非空站点')
             check(runtime, 2, '--manifest', manifest, message='版本 2')
+            (root / 'sg-assets').mkdir()
+            (root / 'sg-assets/sg-local.js').touch()
+            (root / 'business-pages').mkdir()
+            (root / 'business-pages/unknown.html').touch()
+            (root / 'business.json').write_text('{}', encoding='utf8')
+            manifest.write_text(json.dumps(dict(version=2, unifiedDetails=True, source=str(root),
+                pages=[dict(file='unknown.html')], forms=[{}], records=[{}], legacyKeys=[])), encoding='utf8')
+            check(runtime, 2, '--manifest', manifest, message='来源绑定')
             check(runtime, 2, '--upgrade-editor-fields', '--site=2147483647', message='受管')
             check(runtime, 0, 'longxin', 'import', '--upgrade-editor-fields', '--site=1', '--preview')
             if list(db.iterdump()) != before:
                 raise AssertionError('参数拒绝或字段预览改变了数据库')
+            check(runtime, 0, '--auto-upgrade')
+            page = runtime / 'wwwroot/Template/longxin-index.html'
+            original = page.read_bytes()
+            page.write_bytes(original + b'<STL:Longxin />')
+            check(runtime, 1, '--auto-upgrade', message='stl:longxin')
+            check(runtime, 1, '--upgrade-detail-images', '--site=1', message='stl:longxin')
+            if page.read_bytes() != original + b'<STL:Longxin />':
+                raise AssertionError('未知旧标签被静默覆盖')
+            page.write_bytes(original)
+            check(runtime, 0, '--auto-upgrade')
             check(runtime, 0, '--upgrade-detail-images', '--site=1')
             if db.execute('pragma integrity_check').fetchone() != ('ok',):
                 raise AssertionError('详情图升级后数据库完整性检查失败')
-    print('独立依赖、参数拒绝、兼容前缀、预览只读及详情图升级验证通过')
+    print('独立依赖、参数拒绝、兼容前缀、预览只读、旧标签拦截及详情图升级验证通过')
 
 
 if __name__ == '__main__':

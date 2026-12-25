@@ -47,6 +47,45 @@ namespace SSCMS.Core.Tests.Utils
                 NativeListTemplates.Layout(shell + "<stl:longxin />", "contact.html"));
         }
 
+        [Theory]
+        [InlineData("<stl:longxin />")]
+        [InlineData("<STL:Longxin page='news.html'/>")]
+        [InlineData("</stl:longxin>")]
+        public void RejectsLegacyMarkupEvenWhenMenuIsAlreadyNative(string legacy)
+        {
+            var html = "<stl:include file=\"@/" + NativeListTemplates.MenuFile + "\"></stl:include>";
+            Assert.Throws<System.IO.InvalidDataException>(() =>
+                NativeListTemplates.Layout(html + legacy, "news.html"));
+        }
+
+        private static JObject Manifest() => new JObject
+        {
+            ["details"] = new JObject { ["old.html"] = First },
+            ["records"] = new JArray(new JObject { ["key"] = First, ["kind"] = "news" })
+        };
+
+        [Fact]
+        public void NativeAliasRequiresAnExistingSource()
+        {
+            var manifest = Manifest();
+            Assert.Equal(First, NativeListTemplates.DetailSource(manifest, "old.html"));
+            Assert.Throws<ArgumentException>(() => NativeListTemplates.DetailSource(manifest, "unknown.html"));
+            manifest["records"] = new JArray();
+            Assert.Throws<ArgumentException>(() => NativeListTemplates.DetailSource(manifest, "old.html"));
+        }
+
+        [Fact]
+        public void NativeAliasRejectsDuplicateOrMismatchedSources()
+        {
+            var manifest = Manifest();
+            var records = (JArray)manifest["records"];
+            records.Add(records[0].DeepClone());
+            Assert.Throws<ArgumentException>(() => NativeListTemplates.DetailSource(manifest, "old.html"));
+            records.RemoveAt(1);
+            records[0]["kind"] = "case";
+            Assert.Throws<ArgumentException>(() => NativeListTemplates.DetailSource(manifest, "old.html"));
+        }
+
         [Fact]
         public void BuildsNativeListsWithoutDatabaseIdsOrRuntimeSlots()
         {

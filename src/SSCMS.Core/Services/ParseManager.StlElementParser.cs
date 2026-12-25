@@ -44,7 +44,6 @@ namespace SSCMS.Core.Services
 
         public Dictionary<string, Func<IParseManager, Task<object>>> ElementsToParseDic => new Dictionary<string, Func<IParseManager, Task<object>>>
         {
-            {StlLongxin.ElementName, StlLongxin.ParseAsync},
             {StringUtils.ToLower(StlA.ElementName), StlA.ParseAsync},
             {StringUtils.ToLower(StlAction.ElementName), StlAction.ParseAsync},
             {StringUtils.ToLower(StlAudio.ElementName), StlAudio.ParseAsync},

@@ -24,7 +24,20 @@ namespace Longxin.Migration
             new[] { "news.html", "customer-cases.html", "download-center.html", "blog.html", "product.html" }
                 .Concat(LongxinProductMenu.Categories.Select(c => c.Page)).Concat(StaticPages).ToArray();
 
+        // 只识别旧模板以便转换，不再向运行站点写入旧标签。
         public static string Legacy(string page) => $"<stl:longxin page=\"{page}\"></stl:longxin>";
+
+        public static string DetailSource(JObject manifest, string file)
+        {
+            var source = (string)manifest["details"]?[file];
+            var match = Regex.Match(source ?? "", @"^business-(product|news|blog|case)-[a-f0-9]{16}\z");
+            if (!match.Success || manifest["records"] is not JArray records ||
+                records.Count(r => (string)r["key"] == source) != 1 ||
+                !records.Any(r => (string)r["key"] == source && (string)r["kind"] == match.Groups[1].Value))
+                throw new ArgumentException($"详情页面 {file} 缺少唯一且有效的业务来源绑定");
+            return source;
+        }
+
         private const string Metalex = "business-news-d97976eeab6bcec6";
 
         private static string Fragment(string name)
