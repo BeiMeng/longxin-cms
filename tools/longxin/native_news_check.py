@@ -99,7 +99,7 @@ def server(runtime, build, phase, output=OUT):
             process.wait(timeout=20)
 
 
-def capture(phase, count):
+def capture(phase, count, output=OUT):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         for width in (375, 1440):
@@ -116,11 +116,11 @@ def capture(phase, count):
                 .every(img => img.complete && img.naturalWidth > 0)''')
             page.evaluate('scrollTo({top:0,behavior:"instant"})')
             page.wait_for_timeout(500)
-            page.screenshot(path=OUT / f'{phase}-{width}.png', full_page=True,
+            page.screenshot(path=output / f'{phase}-{width}.png', full_page=True,
                             animations='disabled')
             if phase == 'restored':
-                assert (OUT / f'baseline-{width}.png').read_bytes() == (
-                    OUT / f'restored-{width}.png').read_bytes(), f'{width} 新闻列表截图有差异'
+                assert (output / f'baseline-{width}.png').read_bytes() == (
+                    output / f'restored-{width}.png').read_bytes(), f'{width} 新闻列表截图有差异'
             page.close()
         browser.close()
 

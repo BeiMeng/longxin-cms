@@ -15,6 +15,23 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 卡片和详情页的询价按钮将选择的型号带入联系表单，不会自动提交。
 修改产品后会排队更新文件页和业务详情页，无需单独维护菜单或重新部署。
 
+## 新闻列表原生模板
+
+`news.html` 使用 `wwwroot/Template/longxin-news.html` 中的原生 STL 标签生成。
+模板源片段位于 `tools/longxin/templates/news-*.html`，构建 CLI 时嵌入。
+导入与升级按旧页面的来源分组组装一次，日常发布直接从新闻栏目取已审核内容。
+保留两条头条与原新闻顺序，METALEX 位于原稿末尾，新稿在其后按后台排序展示。
+没有正文时禁用链接，没有封面时不输出图片，未填日期时不显示日期。每页 12 条。
+
+旧站先备份模板和数据库，停站后用新版 CLI 在运行目录执行
+`dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade`。
+标准入口自动升级，已手工修改的模板保持不变。升级后应直接维护原生文件模板。
+首页新闻推荐、公共菜单及其他页面的定制依赖仍在。
+
+验收前构建 Release 版 CLI 与 admin-check，使用本地原版运行目录及 Playwright Chromium，
+执行 `python tools/longxin/native_news_template_audit.py`。脚本对临时副本升级两次，
+比较 375、1440 像素截图及原有卡片，测试分页、补正文和封面、清空、下线与复审。
+
 ## 后台维护范围
 
 内容管理下只有五类，每条记录代表一个完整的业务对象，不再把页面中的字句、按钮、图片拆成配置项。

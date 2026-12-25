@@ -1,0 +1,24 @@
+<stl:contents channelIndex="lx-business-news" where="__FILTER__">
+  <stl:if type="Body">
+    <stl:yes><a class="brxe-jjknem brxe-div news-card card-hover" href="longxin-{Content.Id}.html">
+    <div class="brxe-rirpsp brxe-div news-image-div">
+      <stl:if type="ImageUrl"><stl:yes>
+        <img class="brxe-hlwplm brxe-image news-cover css-filter size-large" src="{Content.ImageUrl}" alt="" decoding="async">
+      </stl:yes></stl:if>
+    </div>
+    <div class="brxe-vamymo brxe-block info-div">
+      <h2 class="brxe-tyncvz brxe-heading news-heading"><stl:content type="Title" isClearTags="true"></stl:content></h2>
+    </div>
+    </a></stl:yes>
+    <stl:no><a class="brxe-jjknem brxe-div news-card card-hover" aria-disabled="true" data-lx-incomplete="true">
+    <div class="brxe-rirpsp brxe-div news-image-div">
+      <stl:if type="ImageUrl"><stl:yes>
+        <img class="brxe-hlwplm brxe-image news-cover css-filter size-large" src="{Content.ImageUrl}" alt="" decoding="async">
+      </stl:yes></stl:if>
+    </div>
+    <div class="brxe-vamymo brxe-block info-div">
+      <h2 class="brxe-tyncvz brxe-heading news-heading"><stl:content type="Title" isClearTags="true"></stl:content></h2>
+    </div>
+    </a></stl:no>
+  </stl:if>
+</stl:contents>

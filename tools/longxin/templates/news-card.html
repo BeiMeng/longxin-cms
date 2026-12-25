@@ -1,0 +1,30 @@
+<stl:contents channelIndex="lx-business-news" where="__FILTER__">
+  <stl:if type="Body">
+    <stl:yes><a class="brxe-uuivdw brxe-div news-card" href="longxin-{Content.Id}.html">
+    <div class="brxe-ofawiv brxe-div">
+      <stl:if type="ImageUrl"><stl:yes>
+        <img class="brxe-ierevr brxe-image news-cover css-filter size-large" src="{Content.ImageUrl}" alt="" loading="lazy" decoding="async">
+      </stl:yes></stl:if>
+    </div>
+    <div class="brxe-jjfdzf brxe-block">
+      <h2 class="brxe-dfpnqp brxe-heading"><stl:content type="Title" isClearTags="true"></stl:content></h2>
+      <stl:if type="AddDate" op="GreatThan" value="1754-01-01"><stl:yes>
+        <div class="brxe-evfmst brxe-text-basic news-date"><stl:content type="AddDate" formatString="MM/dd/yyyy"></stl:content></div>
+      </stl:yes></stl:if>
+    </div>
+    </a></stl:yes>
+    <stl:no><a class="brxe-uuivdw brxe-div news-card" aria-disabled="true" data-lx-incomplete="true">
+    <div class="brxe-ofawiv brxe-div">
+      <stl:if type="ImageUrl"><stl:yes>
+        <img class="brxe-ierevr brxe-image news-cover css-filter size-large" src="{Content.ImageUrl}" alt="" loading="lazy" decoding="async">
+      </stl:yes></stl:if>
+    </div>
+    <div class="brxe-jjfdzf brxe-block">
+      <h2 class="brxe-dfpnqp brxe-heading"><stl:content type="Title" isClearTags="true"></stl:content></h2>
+      <stl:if type="AddDate" op="GreatThan" value="1754-01-01"><stl:yes>
+        <div class="brxe-evfmst brxe-text-basic news-date"><stl:content type="AddDate" formatString="MM/dd/yyyy"></stl:content></div>
+      </stl:yes></stl:if>
+    </div>
+    </a></stl:no>
+  </stl:if>
+</stl:contents>
