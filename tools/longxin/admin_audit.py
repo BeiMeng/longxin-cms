@@ -25,7 +25,7 @@ if __name__ == '__main__':
             errors=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
             page.goto('http://127.0.0.1:5080/ss-admin/cms/contents?siteId=1')
-            page.wait_for_function('window.$vue && $vue.permissions && $vue.pageContents')
+            page.wait_for_function('window.$vue && $vue.root && $vue.root[0].children.length === 5')
             categories=page.evaluate('$vue.root[0].children.map(x=>x.label)')
             assert categories == ['产品','新闻','博客','客户案例','下载资料']
             assert '首页管理' not in categories and '公共设置' not in categories

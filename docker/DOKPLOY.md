@@ -135,6 +135,9 @@ DNS 指向服务器，外部 HTTPS 由 Dokploy/Traefik 提供。
 `wwwroot` 和 `config`，确认数据库及模板挂载正确。不要重新导入首次迁移包。
 
 推送到 `main` 后，已启用自动部署的应用会构建新镜像。未启用时点击 Deploy。
+本地可按 [P8 隔离回归流程](../docs/refactor/16-全站回归验收.md) 验证容器启动和重启。
+脚本创建临时 SQLite 副本，使用本机随机端口，不需要 Dokploy 凭据。
+
 镜像将独立迁移工具发布到 `/opt/longxin-migrator`，无需安装插件。
 如有自定义启动命令，请同步替换旧版 `/opt/longxin-cli` 路径及参数。
 官方 `SSCMS.Cli` 已移除本项目的 `longxin import` 扩展，自定义脚本请直接调用以下迁移程序。

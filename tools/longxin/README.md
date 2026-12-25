@@ -204,6 +204,11 @@ dotnet ../longxin-migrator/Longxin.Migrator.dll --template=../longxin-business-t
 
 ## 验证
 
+优先使用 [P8 隔离回归流程](../../docs/refactor/16-全站回归验收.md)。
+该流程覆盖五类栏目、真实编辑器、导入与恢复、容器重启及桌面和移动端页面。
+历史统一详情包包含一条额外的案例测试正文，只用于验证兼容性，请勿直接用于上线。
+下方历史脚本各自有不同的站点路径和端口，无需在 P8 前运行。
+
 ```powershell
 python tools/longxin/admin_audit.py
 python tools/longxin/body_images_audit.py
@@ -215,8 +220,9 @@ dotnet test tests/SSCMS.Core.Tests/SSCMS.Core.Tests.csproj -c Release --filter F
 迁移后的正文、封面、视频和附件使用原生虚拟地址，编辑器和模板通过原生流程解析，
 无需重新上传原图片。首次升级必须先完成内容转换，仅更新程序集不足以修复旧库。
 
-`native_content_audit.py` 固定只操作 `artifacts/longxin-native-review/runtime` 的独立副本和 5084
-端口：通过真实编辑页面验证产品、新闻、博客和案例的添加、插图、修改和下线，通过原生 API
+`native_content_audit.py --temporary` 在 5090 端口自动启动临时副本。
+不加参数时沿用 `artifacts/longxin-native-review/runtime` 的独立副本和 5084 端口。
+脚本通过真实编辑页面验证产品、新闻、博客和案例的添加、插图、修改和下线，通过原生 API
 验证下载资料上传、添加、修改与下线。该脚本会写入测试内容，不能用于业务站点。
 
 `unified_details_audit.py` 默认只读检查主站四个旧详情地址与原生详情在手机、桌面上的正文、图片、视频和附件一致性。`--exercise` 仅允许固定的 `artifacts/longxin-unified-details/runtime` 独立副本，用于验证修改正文、视频字段并手动生成旧地址后两个页面内容一致，不得对主站执行写入回归。
