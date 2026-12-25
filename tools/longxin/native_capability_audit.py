@@ -126,33 +126,37 @@ def publish(api, db, www):
             print('手动生成两个文件页成功', flush=True)
 
 
+def prepare_official(root, output):
+    archive = root / 'official.zip'
+    subprocess.run(['git', '-C', ART / 'upstream', 'archive', '--format=zip',
+                    '-o', archive, UPSTREAM, 'src'], check=True)
+    with zipfile.ZipFile(archive) as source:
+        source.extractall(root)
+    project = root / 'src/SSCMS.Web'
+    with (output / 'build.log').open('w') as log:
+        subprocess.run(['dotnet', 'build', project / 'SSCMS.Web.csproj', '-c', 'Release',
+                        '-v', 'quiet'], stdout=log, stderr=subprocess.STDOUT,
+                       check=True, timeout=300)
+    runtime = copy_runtime(root)
+    with (output / 'migration.log').open('w') as log:
+        subprocess.run(['dotnet', CLI, 'longxin', 'import', '--auto-upgrade'], cwd=runtime,
+                       check=True, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+    return runtime, project / 'bin/Release/net8.0'
+
+
 def main():
     if not __debug__:
         raise RuntimeError('请启用断言')
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ART, prefix='p41-') as temp:
         root = Path(temp)
-        archive = root / 'official.zip'
-        subprocess.run(['git', '-C', ART / 'upstream', 'archive', '--format=zip',
-                        '-o', archive, UPSTREAM, 'src'], check=True)
-        with zipfile.ZipFile(archive) as source:
-            source.extractall(root)
-        project = root / 'src/SSCMS.Web'
-        with (OUT / 'build.log').open('w') as log:
-            subprocess.run(['dotnet', 'build', project / 'SSCMS.Web.csproj', '-c', 'Release',
-                            '-v', 'quiet'], stdout=log, stderr=subprocess.STDOUT,
-                           check=True, timeout=300)
-        runtime = copy_runtime(root)
-        with (OUT / 'migration.log').open('w') as log:
-            subprocess.run(['dotnet', CLI, 'longxin', 'import', '--auto-upgrade'], cwd=runtime,
-                           check=True, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+        runtime, official = prepare_official(root, OUT)
         for name in ('SSCMS.Core.dll', 'SSCMS.Web.dll', 'SSCMS.dll', 'Datory.dll'):
             shutil.copy2(BUILD / name, runtime / name)
         with closing(sqlite3.connect(runtime / 'database.sqlite')) as db:
             key = forms(db)
             with server(runtime, BUILD, 'current', OUT):
                 check_forms(key, db, False)
-        official = project / 'bin/Release/net8.0'
         for name in ('SSCMS.Core.dll', 'SSCMS.Web.dll', 'SSCMS.dll', 'Datory.dll'):
             shutil.copy2(official / name, runtime / name)
         with closing(sqlite3.connect(runtime / 'database.sqlite')) as db:
