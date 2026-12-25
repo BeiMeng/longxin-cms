@@ -1,0 +1,19 @@
+<script>
+  // 从原生卡片读取筛选数据，兼容旧站已发布的分页脚本。
+  (() => {
+    const node = document.getElementById('longxin-data');
+    const data = JSON.parse(node.textContent);
+    data.blogs = Array.from(document.querySelectorAll('main a.fr-article-card-alpha'), card => {
+      const tags = card.querySelector('.lx-blog-tags');
+      const values = tags.textContent.split(',').map(tag => tag.trim()).filter(Boolean);
+      tags.remove();
+      return {
+        title: card.querySelector('.fr-article-card-alpha__title').textContent.trim(),
+        image: card.querySelector('img').getAttribute('src'),
+        href: card.getAttribute('href') || '',
+        tags: values
+      };
+    });
+    node.textContent = JSON.stringify(data);
+  })();
+</script>

@@ -1,0 +1,40 @@
+<stl:contents channelIndex="lx-business-blog">
+  <stl:if type="Body">
+    <stl:yes>
+      <a class="brxe-rhqgzo brxe-block fr-article-card-alpha card-hover card-shadow" href="longxin-{Content.Id}.html">
+        <div class="brxe-awczpo brxe-div fr-article-card-alpha__media-wrapper">
+          <figure class="brxe-sdhybu brxe-image fr-article-card-alpha__image tag">
+            <stl:if type="ImageUrl">
+              <stl:yes><img class="css-filter size-bricks_medium" src="{Content.ImageUrl}" alt="" loading="lazy"></stl:yes>
+              <stl:no><img class="css-filter size-bricks_medium" src="__COVER__" alt="" loading="lazy"></stl:no>
+            </stl:if>
+          </figure>
+        </div>
+        <div class="brxe-ctsayy brxe-block fr-article-card-alpha__body">
+          <h2 class="brxe-hyhepu brxe-heading fr-article-card-alpha__title">
+            <stl:content type="Title" isClearTags="true"></stl:content>
+          </h2>
+          <span hidden class="lx-blog-tags"><stl:content type="LongxinTags" isClearTags="true"></stl:content></span>
+        </div>
+      </a>
+    </stl:yes>
+    <stl:no>
+      <a class="brxe-rhqgzo brxe-block fr-article-card-alpha card-hover card-shadow" aria-disabled="true" data-lx-incomplete="true">
+        <div class="brxe-awczpo brxe-div fr-article-card-alpha__media-wrapper">
+          <figure class="brxe-sdhybu brxe-image fr-article-card-alpha__image tag">
+            <stl:if type="ImageUrl">
+              <stl:yes><img class="css-filter size-bricks_medium" src="{Content.ImageUrl}" alt="" loading="lazy"></stl:yes>
+              <stl:no><img class="css-filter size-bricks_medium" src="__COVER__" alt="" loading="lazy"></stl:no>
+            </stl:if>
+          </figure>
+        </div>
+        <div class="brxe-ctsayy brxe-block fr-article-card-alpha__body">
+          <h2 class="brxe-hyhepu brxe-heading fr-article-card-alpha__title">
+            <stl:content type="Title" isClearTags="true"></stl:content>
+          </h2>
+          <span hidden class="lx-blog-tags"><stl:content type="LongxinTags" isClearTags="true"></stl:content></span>
+        </div>
+      </a>
+    </stl:no>
+  </stl:if>
+</stl:contents>

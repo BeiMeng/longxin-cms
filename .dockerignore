@@ -30,10 +30,10 @@ tools/**
 !tools/longxin/
 tools/longxin/**
 !tools/longxin/NativeEditorFields.cs
-!tools/longxin/NativeNewsTemplate.cs
+!tools/longxin/NativeListTemplates.cs
 !tools/longxin/templates/
 tools/longxin/templates/**
-!tools/longxin/templates/news-*.html
+!tools/longxin/templates/*.html
 tests/
 build*/
 dist/

@@ -1,0 +1,38 @@
+<stl:contents channelIndex="lx-business-case" where="__FILTER__">
+  <stl:if type="Body">
+    <stl:yes>
+      <a class="brxe-myiast brxe-div product-customer-case-card card-hover" href="longxin-{Content.Id}.html">
+        <div class="brxe-onpaub brxe-block">
+          <div class="brxe-bzfvdx brxe-image fr-feature-card-victor__media tag">
+            <stl:if type="ImageUrl"><stl:yes>
+              <img class="css-filter size-full" src="{Content.ImageUrl}" alt="" loading="lazy" decoding="async">
+            </stl:yes></stl:if>
+          </div>
+          <div class="brxe-mbtehy brxe-div country-flag-div">__FLAGS__</div>
+        </div>
+        <div class="brxe-kfcuab brxe-div product-customer-case-info-div">
+          <div class="brxe-lttdwm brxe-text-basic product-customer-case-heading">
+            <stl:content type="Title" isClearTags="true"></stl:content>
+          </div>
+        </div>
+      </a>
+    </stl:yes>
+    <stl:no>
+      <a class="brxe-myiast brxe-div product-customer-case-card card-hover" aria-disabled="true" data-lx-incomplete="true">
+        <div class="brxe-onpaub brxe-block">
+          <div class="brxe-bzfvdx brxe-image fr-feature-card-victor__media tag">
+            <stl:if type="ImageUrl"><stl:yes>
+              <img class="css-filter size-full" src="{Content.ImageUrl}" alt="" loading="lazy" decoding="async">
+            </stl:yes></stl:if>
+          </div>
+          <div class="brxe-mbtehy brxe-div country-flag-div">__FLAGS__</div>
+        </div>
+        <div class="brxe-kfcuab brxe-div product-customer-case-info-div">
+          <div class="brxe-lttdwm brxe-text-basic product-customer-case-heading">
+            <stl:content type="Title" isClearTags="true"></stl:content>
+          </div>
+        </div>
+      </a>
+    </stl:no>
+  </stl:if>
+</stl:contents>

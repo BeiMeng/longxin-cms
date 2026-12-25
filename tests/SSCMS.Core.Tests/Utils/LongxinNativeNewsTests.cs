@@ -22,7 +22,7 @@ namespace SSCMS.Core.Tests.Utils
         public void BuildsNativeListsWithoutDatabaseIdsOrRuntimeSlots()
         {
             var slots = new JObject { ["top"] = Group(First, Second), ["main"] = Group(Third) };
-            var html = NativeNewsTemplate.Build(Shell, slots);
+            var html = NativeListTemplates.Build("news.html", Shell, slots);
             Assert.Contains("{Stl.SiteId}", html);
             Assert.Contains("longxin-{Content.Id}.html", html);
             Assert.Contains($"Source IN ('{First}','{Second}')", html);
@@ -40,14 +40,46 @@ namespace SSCMS.Core.Tests.Utils
         public void RejectsDuplicateAndInvalidSources(string key)
         {
             var slots = new JObject { ["top"] = Group(First, Second), ["main"] = Group(key) };
-            Assert.Throws<InvalidOperationException>(() => NativeNewsTemplate.Build(Shell, slots));
+            Assert.Throws<InvalidOperationException>(() => NativeListTemplates.Build("news.html", Shell, slots));
         }
 
         [Fact]
         public void UnrecognizedShellIsNotSilentlyReplaced()
         {
             Assert.Throws<InvalidOperationException>(() =>
-                NativeNewsTemplate.Build("<head></head>custom", new JObject()));
+                NativeListTemplates.Build("news.html", "<head></head>custom", new JObject()));
+        }
+
+        [Fact]
+        public void DownloadTabsUseLiveCategoryAndFileFields()
+        {
+            JObject Download(string category) => new JObject
+            {
+                ["page"] = "download-center.html", ["mode"] = "list", ["kind"] = "download",
+                ["keys"] = new JArray(), ["category"] = category
+            };
+            var slots = new JObject { ["top"] = Download("sheet"), ["main"] = Download("catalog") };
+            var html = NativeListTemplates.Build("download-center.html", Shell, slots);
+            Assert.Contains("value=\"sheet\"", html);
+            Assert.Contains("value=\"catalog\"", html);
+            Assert.Contains("{Content.FileUrl}", html);
+            slots["main"] = Download("sheet");
+            Assert.Throws<InvalidOperationException>(() =>
+                NativeListTemplates.Build("download-center.html", Shell, slots));
+        }
+
+        [Fact]
+        public void BlogUsesNativeContentAndPreservesFilterData()
+        {
+            var slot = new JObject
+            {
+                ["page"] = "blog.html", ["mode"] = "list", ["kind"] = "blog", ["keys"] = new JArray()
+            };
+            var html = NativeListTemplates.Build("blog.html", "<head></head>@@BUSINESS:main@@",
+                new JObject { ["main"] = slot });
+            Assert.Contains("LongxinTags", html);
+            Assert.Contains("data.blogs", html);
+            Assert.DoesNotContain("__COVER__", html);
         }
     }
 }
