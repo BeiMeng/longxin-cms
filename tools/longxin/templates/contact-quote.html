@@ -1,0 +1,13 @@
+<style>#fluentform_3{scroll-margin-top:100px}</style>
+<script>
+(() => {
+  const id = new URLSearchParams(location.search).get('product');
+  if (!id || !/^\d+$/.test(id)) return;
+  const model = document.querySelector('[data-model-id="' + id + '"] .alpha-mega__name');
+  const form = document.querySelector('main #fluentform_3');
+  if (!model || !form) return;
+  form.dataset.product = model.textContent.trim();
+  const field = form.querySelector('textarea[name="message"]');
+  if (field && !field.value) field.value = 'Please send me a quote for ' + form.dataset.product + '.';
+})();
+</script>

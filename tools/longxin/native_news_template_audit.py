@@ -46,7 +46,7 @@ def check_pagination(marker):
         browser.close()
 
 
-def check_blog():
+def check_blog_and_quote():
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page()
@@ -69,6 +69,12 @@ def check_blog():
         radio = page.locator('.blog-tag-filter input[value="applications"]').first
         radio.evaluate('(el) => el.click()')
         assert titles() == [normalize(x['title']) for x in items if 'applications' in x['tags']][:12]
+        model = page.locator('header [data-model-id]').first
+        product = model.get_attribute('data-model-id')
+        label = model.locator('.alpha-mega__name').text_content().strip()
+        page.goto(BASE + f'/contact.html?product={product}#fluentform_3', wait_until='networkidle')
+        field = page.locator('main #fluentform_3 textarea[name="message"]')
+        assert field.input_value() == f'Please send me a quote for {label}.'
         browser.close()
 
 
@@ -140,6 +146,21 @@ def exercise(api, db, www, baseline):
         print(stage, '通过', flush=True)
 
 
+def catalog_snapshot(www, templates):
+    result = {}
+    for template in templates:
+        name = template.name[len('longxin-'):]
+        page = BeautifulSoup((www / name).read_text(encoding='utf8'), 'html.parser')
+        menu = [(a['data-model-id'], a['href'], a.get_text(strip=True))
+                for a in page.select('header [data-model-id]')]
+        assert menu or name == 'reference-6860776e5611.html', name
+        products = [(n.get('id'), ' '.join(n.get_text(' ', strip=True).split()),
+                     n.img['src'] if n.img else '', [a.get('href') for a in n.select('a')])
+                    for n in page.select('main .lx-card')]
+        result[name] = menu, products
+    return result
+
+
 def main():
     if not __debug__:
         raise RuntimeError('请启用断言')
@@ -150,6 +171,9 @@ def main():
         templates = [www / 'Template' / f'longxin-{page}.html'
                      for page in ('news', 'blog', 'download-center', 'customer-cases')]
         all_templates = list((www / 'Template').glob('longxin-*.html'))
+        catalog = catalog_snapshot(www, all_templates)
+        files = all_templates + [www / 'Template/Content/longxin-detail.html']
+        original = {t: t.read_bytes() for t in files}
         baseline = snapshot(www)
         others = other_lists(www)
         assert len(baseline) == 12
@@ -162,22 +186,28 @@ def main():
                 return db.execute('select count(*) from siteserver_TemplateLog').fetchone()[0]
 
             before = revisions()
-            legacy = sum('<stl:longxin' in t.read_text(encoding='utf8') for t in all_templates)
-            for _ in range(2):
+            for attempt in range(2):
                 subprocess.run(['dotnet', CLI, 'longxin', 'import', '--auto-upgrade'],
                                cwd=runtime, check=True, timeout=180)
-                assert revisions() == before + legacy
-                for template in all_templates:
+                current = {t: t.read_bytes() for t in files}
+                if not attempt:
+                    first = current
+                    changed = sum(current[t] != original[t] for t in files)
+                assert current == first and revisions() == before + changed
+                for template in files:
                     text = template.read_text(encoding='utf8')
+                    if template.name != 'longxin-reference-6860776e5611.html':
+                        assert 'product-menu.html' in text
                     assert '<stl:longxin' not in text
                     if template in templates:
                         assert '<stl:contents' in text
                     assert '@@BUSINESS:' not in text and '__FILTER__' not in text
                 assert snapshot(www) == baseline
                 assert other_lists(www) == others
+                assert catalog_snapshot(www, all_templates) == catalog
             with server(runtime, BUILD, 'after', OUT) as api:
                 capture('restored', len(baseline), OUT)
-                check_blog()
+                check_blog_and_quote()
                 exercise(api, db, www, baseline)
             assert db.execute('pragma integrity_check').fetchone() == ('ok',)
 

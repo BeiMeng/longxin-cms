@@ -1,0 +1,19 @@
+<div class="brxe-div alpha-mega__panel">
+  <div class="brxe-div alpha-mega__head">
+    <a class="brxe-text-link alpha-mega__viewall" href="__PAGE__">View all</a>
+  </div>
+  <div class="brxe-div alpha-mega__grid">
+    <stl:contents channelIndex="lx-business-product">
+      <stl:if type="LongxinCategory" value="__CATEGORY__"><stl:yes>
+        <stl:if type="Body">
+          <stl:yes>
+            <a class="brxe-div alpha-mega__card" data-model-id="{Content.Id}" href="longxin-{Content.Id}.html">__ITEM__</a>
+          </stl:yes>
+          <stl:no>
+            <a class="brxe-div alpha-mega__card" data-model-id="{Content.Id}" href="__PAGE__#lx-model-{Content.Id}">__ITEM__</a>
+          </stl:no>
+        </stl:if>
+      </stl:yes></stl:if>
+    </stl:contents>
+  </div>
+</div>

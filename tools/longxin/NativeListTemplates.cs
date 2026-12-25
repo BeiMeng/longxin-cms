@@ -24,9 +24,6 @@ namespace Longxin.Migration
             new[] { "news.html", "customer-cases.html", "download-center.html", "blog.html", "product.html" }
                 .Concat(LongxinProductMenu.Categories.Select(c => c.Page)).Concat(StaticPages).ToArray();
 
-        public static int Version(string page) => StaticPages.Contains(page) ? 8 :
-            IsCatalog(page) ? 7 : page == "news.html" ? 5 : 6;
-
         public static string Legacy(string page) => $"<stl:longxin page=\"{page}\"></stl:longxin>";
         private const string Metalex = "business-news-d97976eeab6bcec6";
 

@@ -19,6 +19,35 @@ namespace SSCMS.Core.Tests.Utils
         };
 
         [Fact]
+        public void SharedMenuUsesNativeProductsAndFallbackAnchors()
+        {
+            var panels = NativeListTemplates.MenuPanels();
+            Assert.Equal(5, panels.Split("<stl:contents ").Length - 1);
+            Assert.Contains("#lx-model-{Content.Id}", panels);
+            Assert.Contains("longxin-{Content.Id}.html", panels);
+            Assert.DoesNotContain("__CATEGORY__", panels);
+            Assert.DoesNotContain("__PAGE__", panels);
+            Assert.DoesNotContain("__ITEM__", panels);
+        }
+
+        [Fact]
+        public void LayoutIncludesMenuOnceAndRejectsUnrecognizedLegacyMarkup()
+        {
+            const string shell = """
+                <head></head><header><ul><li class="menu-item-69">
+                <div class="alpha-mega"><div class="alpha-mega__tabs">old</div>
+                <div class="alpha-mega__panels">old</div></div><ul class="sub-menu"></ul>
+                </li></ul></header><main></main></body>
+                """;
+            var html = NativeListTemplates.Layout(shell, "contact.html");
+            Assert.Contains(NativeListTemplates.MenuFile, html);
+            Assert.Contains("Please send me a quote for", html);
+            Assert.Equal(html, NativeListTemplates.Layout(html, "contact.html"));
+            Assert.Throws<System.IO.InvalidDataException>(() =>
+                NativeListTemplates.Layout(shell + "<stl:longxin />", "contact.html"));
+        }
+
+        [Fact]
         public void BuildsNativeListsWithoutDatabaseIdsOrRuntimeSlots()
         {
             var slots = new JObject { ["top"] = Group(First, Second), ["main"] = Group(Third) };

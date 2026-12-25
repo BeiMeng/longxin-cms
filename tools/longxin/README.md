@@ -30,12 +30,15 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 
 旧站先备份模板和数据库，停站后用新版 CLI 在运行目录执行
 `dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade`。
-标准入口自动升级，已手工修改的模板保持不变。升级后应直接维护原生文件模板。
-首页推荐、产品总览和分类卡片由原生模板读取，公共菜单与发布联动仍依赖定制。
+版本 9 自动转换标准旧入口，并在修改模板前保存修订历史。无法识别的旧标签需先人工核对。
+新版 Web 已移除生成时的菜单和详情重写，必须完成模板升级和整站生成后再启动。
+首页推荐、产品总览、分类、公共菜单与详情均使用原生模板。
+桌面和移动导航通过 `stl:include` 共用 `wwwroot/include/longxin-business/product-menu.html`。
+修改公共菜单后需重新生成引用它的页面。
 
 验收前构建 Release 版 CLI 与 admin-check，使用本地原版运行目录及 Playwright Chromium，
 执行 `python tools/longxin/native_news_template_audit.py`。脚本对临时副本升级两次，
-比较新闻页 375、1440 像素截图及四类卡片，测试博客筛选、分页、补正文和封面、清空、下线与复审。
+比较新闻页 375、1440 像素截图、四类卡片、产品目录及菜单，测试询价预填、博客筛选、分页、补正文和封面、清空、下线与复审。
 
 ## 后台维护范围
 
@@ -80,7 +83,7 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 旧站的懒加载属性、响应式候选和重复 `noscript` 图片只在入库阶段清理。
 运行时不在通用 `PathManager` 中增加站点专用逻辑。原有页面中的正文使用原生内容解码接口读取；
 所有业务详情使用 `<stl:content type="Body">`、`{Content.Title}`、`<stl:file>` 等原生标签，旧地址也使用相同模板。
-原页面布局和卡片分组仍由项目的 `stl:longxin` 适配，模板包仍依赖该扩展。
+旧的 `stl:longxin` 注册仍保留用于兼容，升级后的标准模板已不再引用该标签。
 
 首次升级现有站点前停止服务并备份数据库及模板，然后发布 Web／CLI，执行下面「模板和重新导入」
 中的导入命令，最后启动服务。导入会一次性转换已有业务记录，并保留运营人员修改过的正文；
@@ -97,7 +100,7 @@ dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --upgrade-editor-fields --sit
 ```
 
 命令仅补充默认字段的空显示名配置，不重导业务数据，不修改已有样式。重复执行应补充 0 项。
-升级完成后启动新版 Web。首次导入版本 2 清单、使用 CLI 恢复五类模板、Dokploy 自动升级
+启动新版 Web 前还需完成上面的模板升级。首次导入版本 2 清单、使用 CLI 恢复五类模板、Dokploy 自动升级
 都会执行同一配置步骤。若只希望升级字段，请避免使用会重建栏目样式的 `--manifest`。
 旧片段编辑器的逐条字段筛选已经移除，仍在使用片段模型的站点应先完成五类业务迁移。
 带人工配置的额外字段可能重新可见，请检查原生栏目样式。隐藏字段不提供权限隔离。
@@ -124,7 +127,8 @@ dotnet SSCMS.Web.dll --urls http://127.0.0.1:5080
 
 ## 模板和重新导入
 
-固定 HTML 位于运行目录 `wwwroot/include/longxin-business/pages/`，业务卡片绑定位于同级 `business.json`。布局和固定文案由开发人员直接修改 HTML，再生成页面。构建工具只在编译阶段使用旧片段提取器，中间数据不会进入新版数据库。
+升级后直接维护 `wwwroot/Template/longxin-*.html` 和 `wwwroot/Template/Content/longxin-detail.html`，修改后重新生成页面。
+`wwwroot/include/longxin-business/pages/` 和同级 `business.json` 是导入和旧入口转换的输入，日常生成不再从这里读取布局。
 
 ```powershell
 python tools/longxin/build.py
@@ -134,7 +138,7 @@ dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --manifest=../longxin/manifes
 
 首次从旧版迁移前必须备份 SQLite。导入器将固定内容固化到模板，再删除已迁移的旧片段和旧栏目；保留管理员、表单及询盘。新版重复导入按业务来源标识识别，默认保留后台修改和固定 HTML 的手工调整，不重复添加。只有明确需要恢复静态原稿时才使用 `--update`，该选项会覆盖对应内容和模板。
 
-输出 `artifacts/longxin-business-template/` 及同名 ZIP，包含固定页面、资源、五类业务内容、字段和八类表单定义，不含管理员口令、数据库及询盘条目。模板依赖本项目的 `stl:longxin` 扩展，不能安装到没有该扩展的原版 SSCMS。
+输出 `artifacts/longxin-business-template/` 及同名 ZIP，包含固定页面、资源、五类业务内容、字段和八类表单定义，不含管理员口令、数据库及询盘条目。请使用配套 CLI 恢复。发布联动和询盘处理仍有定制代码，尚未验证原版 SSCMS 独立运行。
 
 在另一个已初始化 SQLite 的空运行目录恢复：
 

@@ -15,6 +15,61 @@ namespace Longxin.Migration
         public static bool IsCatalog(string page) => page == "product.html" ||
             LongxinProductMenu.Categories.Any(c => c.Page == page);
 
+        public const string MenuFile = "include/longxin-business/product-menu.html";
+        private const string Menu = "<stl:include file=\"@/" + MenuFile + "\"></stl:include>";
+
+        public static string MenuPanels()
+        {
+            var panel = Fragment("menu-panel.html").Replace("__ITEM__", Fragment("menu-item.html"));
+            return string.Concat(LongxinProductMenu.Categories.Select(c => panel
+                .Replace("__CATEGORY__", c.Key).Replace("__PAGE__", c.Page)));
+        }
+
+        public static string Layout(string html, string page)
+        {
+            if (html.Contains(Menu)) return html;
+            if (html.Contains("<stl:longxin", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"请先核对旧版自定义模板 {page}");
+
+            html = LongxinPublishing.ContactLinks(html);
+            // 仅在迁移时提取分类导航和样式，后续页面生成直接解析公共包含文件。
+            html = LongxinProductMenu.Render(html, "", Array.Empty<Content>());
+            var start = html.IndexOf("<header", StringComparison.OrdinalIgnoreCase);
+            var end = html.IndexOf("</header>", StringComparison.OrdinalIgnoreCase);
+            if (start < 0 || end <= start) return html;
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html.Substring(start, end + 9 - start));
+            var panels = doc.DocumentNode.Descendants().Where(n => n.HasClass("alpha-mega__panels"))
+                .OrderByDescending(n => n.InnerStartIndex).ToList();
+            foreach (var node in panels)
+            {
+                html = html.Remove(start + node.InnerStartIndex, node.EndNode.StreamPosition - node.InnerStartIndex)
+                    .Insert(start + node.InnerStartIndex, Menu);
+            }
+            if (page == "contact.html")
+                html = html.Replace("</body>", Fragment("contact-quote.html") + "</body>");
+
+            const string article = "<article class=\"longxin-detail-article\">";
+            var intro = html.IndexOf(article, StringComparison.Ordinal);
+            if (intro < 0) return html;
+            intro += article.Length;
+            var body = html.IndexOf("<div class=\"post-content\">", intro, StringComparison.Ordinal);
+            if (body < 0) throw new InvalidDataException($"详情模板未找到正文 {page}");
+            var trail = Fragment("product-trail.html");
+            var links = string.Concat(LongxinProductMenu.Categories.Select(c => trail
+                .Replace("__CATEGORY__", c.Key).Replace("__PAGE__", c.Page).Replace("__LABEL__", c.Label)));
+            var hero = Fragment("product-intro.html").Replace("__BREADCRUMBS__", links);
+            const string product = "<stl:if type=\"ChannelIndex\" value=\"lx-business-product\"><stl:yes>";
+            const string endIf = "</stl:no></stl:if>";
+            const string quote = "<a href=\"contact.html\">Request a quote</a>";
+            var button = "<a class=\"lx-quote\" href=\"contact.html?product={Content.Id}#fluentform_3\">Request a quote</a>";
+            var original = html.Substring(intro, body - intro);
+            return html.Remove(intro, body - intro)
+                .Insert(intro, product + hero + "</stl:yes><stl:no>" + original + endIf)
+                .Replace(quote + "</article>", product + button + "</stl:yes><stl:no>" + quote + endIf + "</article>")
+                .Replace("</head>", Fragment("product-detail-style.html") + "</head>");
+        }
+
         private static string Catalog(string shell, string page, JObject slots)
         {
             // 迁移时沿用原有列表区域定位、导航与样式，实际型号由原生模板读取。

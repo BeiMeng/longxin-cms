@@ -1,0 +1,20 @@
+<nav class="lx-trail" aria-label="Breadcrumb">
+  <a href="product.html#products">Products</a>__BREADCRUMBS__
+</nav>
+<div class="lx-intro">
+  <stl:if type="ImageUrl"><stl:yes><img src="{Content.ImageUrl}" alt=""></stl:yes></stl:if>
+  <div>
+    <h1>{Content.Title}</h1>
+    <stl:if type="SubTitle"><stl:yes><h2>{Content.SubTitle}</h2></stl:yes></stl:if>
+    <stl:if type="Summary"><stl:yes><p>{Content.Summary}</p></stl:yes></stl:if>
+    <stl:if type="LongxinRange">
+      <stl:yes>
+        <p>{Content.LongxinRange} <stl:if type="LongxinRange2"><stl:yes>· {Content.LongxinRange2}</stl:yes></stl:if></p>
+      </stl:yes>
+      <stl:no>
+        <stl:if type="LongxinRange2"><stl:yes><p>{Content.LongxinRange2}</p></stl:yes></stl:if>
+      </stl:no>
+    </stl:if>
+    <a class="lx-quote" href="contact.html?product={Content.Id}#fluentform_3">Request a quote</a>
+  </div>
+</div>

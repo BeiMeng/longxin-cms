@@ -529,23 +529,6 @@ namespace SSCMS.Core.Services
 
             var site = _parseManager.PageInfo.Site;
             var html = contentBuilder.ToString();
-            if (site.Get<bool>("LongxinBusinessOnly") && html.Contains("alpha-mega__tabs"))
-            {
-                html = LongxinPublishing.ContactLinks(html);
-                var channelId = await _channelRepository.GetChannelIdByIndexNameAsync(site.Id, "lx-business-product");
-                var channel = await _channelRepository.GetAsync(channelId);
-                if (channel != null)
-                {
-                    var repo = await _contentRepository.GetRepositoryAsync(site.TableName);
-                    var products = await repo.GetAllAsync(Q.Where(nameof(Content.SiteId), site.Id)
-                        .Where(nameof(Content.ChannelId), channelId).Where(nameof(Content.Checked), true));
-                    var decoded = new List<Content>();
-                    foreach (var product in products)
-                        decoded.Add(await _pathManager.DecodeContentAsync(site, channel, product));
-                    html = LongxinProductMenu.Render(html, filePath, decoded);
-                }
-            }
-
             // 先写完再替换，避免访问者在整站发布过程中读到空文件或半页内容。
             if (site.Get<bool>("LongxinBusinessOnly"))
             {

@@ -248,32 +248,49 @@ namespace SSCMS.Cli.Jobs
                 await _paths.WriteContentToTemplateFileAsync(site, template, html, 0);
             }
             _cache.Clear();
+            if (unifiedDetails) await UpgradeTemplatesAsync(site);
             await _create.ExecuteAsync(site.Id, CreateType.All, 0, 0, 0, 0);
             if (!string.IsNullOrEmpty(_package)) await ExportBusinessAsync(site, root);
             await console.WriteSuccessAsync($"业务后台已收敛为 5 类，导入 {keep.Count} 条业务内容，清理 {obsolete.Count} 条旧迁移记录。");
         }
 
-        private async Task<List<Template>> UpgradeListsAsync(Site site, int version = 0)
+        private async Task UpgradeTemplatesAsync(Site site)
         {
             var files = await _db.TemplateRepository.GetTemplatesByTypeAsync(site.Id, TemplateType.FileTemplate);
+            var detail = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(
+                site.Id, TemplateType.ContentTemplate, "LONX · Detail");
+            if (detail == null) throw new InvalidOperationException("未找到龙鑫详情模板");
             var root = await _paths.GetSitePathAsync(site);
-            var targets = new List<Template>();
-            foreach (var page in NativeListTemplates.Pages)
+            var changes = new List<(Template Template, string Original, string Updated)>();
+            foreach (var template in files.Where(f => f.RelatedFileName?.StartsWith("longxin-") == true)
+                         .Prepend(detail))
             {
-                if (version >= NativeListTemplates.Version(page)) continue;
-                var template = files.SingleOrDefault(t => t.RelatedFileName == "longxin-" + page);
-                if (template == null) continue;
-                targets.Add(template);
                 var current = await _paths.GetTemplateContentAsync(site, template);
                 if (string.IsNullOrWhiteSpace(current))
-                    throw new InvalidOperationException($"模板为空，请核对 {page} 挂载");
-                if (current.Trim() != NativeListTemplates.Legacy(page)) continue;
+                    throw new InvalidOperationException($"模板为空，请核对 {template.RelatedFileName} 挂载");
+                var page = template.RelatedFileName.Substring("longxin-".Length);
+                var html = current;
+                if (NativeListTemplates.Pages.Contains(page) && current.Trim() == NativeListTemplates.Legacy(page))
+                    html = await NativeListTemplates.LoadAsync(root, page);
+                if (html.Contains("longxin-detail-article"))
+                    html = LongxinContentMigration.UpgradeDetailImage(html);
+                html = NativeListTemplates.Layout(html, page);
+                if (current != html) changes.Add((template, current, html));
+            }
 
-                var html = await NativeListTemplates.LoadAsync(root, page);
+            var menu = Path.Combine(root, NativeListTemplates.MenuFile);
+            if (!File.Exists(menu))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(menu));
+                await File.WriteAllTextAsync(menu + ".tmp", NativeListTemplates.MenuPanels());
+                File.Move(menu + ".tmp", menu);
+            }
+            foreach (var (template, original, html) in changes)
+            {
                 await _db.TemplateLogRepository.InsertAsync(new TemplateLog
                 {
                     SiteId = site.Id, TemplateId = template.Id,
-                    TemplateContent = current, ContentLength = current.Length
+                    TemplateContent = original, ContentLength = original.Length
                 });
                 var path = await _paths.GetTemplateFilePathAsync(site, template);
                 var temp = path + ".upgrade.tmp";
@@ -281,7 +298,6 @@ namespace SSCMS.Cli.Jobs
                 File.Move(temp, path, true);
             }
             _cache.Clear();
-            return targets;
         }
 
         private async Task UpgradeManagedSitesAsync(IConsoleUtils console)
@@ -295,25 +311,19 @@ namespace SSCMS.Cli.Jobs
                 if (added > 0) await console.WriteLineAsync($"站点 {id} 已补充 {added} 项原生字段配置。");
                 if (!site.Get<bool>("LongxinUnifiedDetails")) continue;
                 var version = site.Get<int>(versionKey);
-                if (version >= 8)
+                if (version >= 9)
                 {
                     await console.WriteLineAsync($"龙鑫站点 {id} 模板版本 {version}，跳过升级。");
                     continue;
                 }
 
-                var lists = await UpgradeListsAsync(site, version);
-                // 旧版本仍按原流程生成整站，版本 4 起只需更新对应列表。
-                if (version < 1) await UpgradeDetailImagesAsync(site, console);
-                else if (version < 4) await _create.ExecuteAsync(site.Id, CreateType.All);
-                else
-                {
-                    foreach (var list in lists)
-                        await _create.ExecuteAsync(site.Id, CreateType.File, fileTemplateId: list.Id);
-                }
+                await UpgradeTemplatesAsync(site);
+                // 所有页面共用产品菜单，升级完成后统一重建一次。
+                await _create.ExecuteAsync(site.Id, CreateType.All);
                 // 生成失败时保留原版本，下次启动再次生成，包括已写入新标签的模板。
-                site.Set(versionKey, 8);
+                site.Set(versionKey, 9);
                 await _db.SiteRepository.UpdateAsync(site);
-                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 8。");
+                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 9。");
             }
         }
 
