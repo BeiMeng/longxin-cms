@@ -11,7 +11,7 @@ if [ "${LONGXIN_AUTO_UPGRADE:-1}" = "1" ]; then
             echo "龙鑫升级中止，请检查数据库挂载、SSCMS_DATABASE_TYPE 和 SSCMS_SECURITY_KEY。" >&2
             exit 1
         fi
-        dotnet /opt/longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade
+        dotnet /opt/longxin-migrator/Longxin.Migrator.dll --auto-upgrade
     fi
 fi
 

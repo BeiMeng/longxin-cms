@@ -4,6 +4,21 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 
 静态来源为 `sg-longxin-html-en-only`，运行于本项目扩展的 SSCMS / .NET 8，使用本地 SQLite。参考[官方企业站模板](https://github.com/siteserver/template-sandeep)的组织方式：固定页面布局、常规导航、页脚和公司介绍写入模板，日常更新的业务资料使用栏目与内容列表。
 
+## 独立迁移工具
+
+从仓库根目录发布与 Web 同一版本的工具。运行 `run.py` 时会自动完成发布。
+
+```powershell
+dotnet publish tools/longxin/migrator/Longxin.Migrator.csproj -c Release -o artifacts/longxin-migrator
+dotnet artifacts/longxin-migrator/Longxin.Migrator.dll --help
+```
+
+站点操作在含 `wwwroot` 和站点配置的运行目录执行，读取 `sscms.json` 和环境变量。
+迁移工具使用项目内的 `SSCMS.Core`。旧 `SSCMS.Cli` 源码保留，日常流程不再构建该项目。
+清单导入仅接受 `build.py` 生成的版本 2 统一详情清单，需保留清单所指向的静态资源目录。
+跨机器恢复请使用解压后的模板包。导出时须用空目录或新路径，同名 ZIP 已存在时请换名。
+参见[迁移范围与验收](../../docs/refactor/10-独立迁移工具.md)。
+
 ## 询盘保护评估
 
 [八类表单与代理隔离验证](../../docs/refactor/09-询盘保护独立化评估.md)记录了当前版、官方对照版及模拟入口的差异。
@@ -44,7 +59,7 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 ## 新闻、案例、博客与下载的原生列表模板
 
 四个页面使用运行目录 `wwwroot/Template/longxin-页面名.html` 下的栏目模板。
-源片段位于 `tools/longxin/templates/`，构建 CLI 时嵌入，原生标签在发布时读取已审核内容。
+源片段位于 `tools/longxin/templates/`，构建 迁移工具 时嵌入，原生标签在发布时读取已审核内容。
 下载资料按 `LongxinCategory` 分组并读取附件，案例保留旧来源的国旗，新增案例不继承其他记录的国旗。
 博客从原生卡片收集筛选数据，现有站点脚本负责每页 12 篇的分页、搜索与标签过滤。
 
@@ -54,15 +69,15 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 保留两条头条与原新闻顺序，METALEX 位于原稿末尾，新稿在其后按后台排序展示。
 没有正文时禁用链接，没有封面时不输出图片，未填日期时不显示日期。每页 12 条。
 
-旧站先备份模板和数据库，停站后用新版 CLI 在运行目录执行
-`dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade`。
+旧站先备份模板和数据库，停站后用新版 迁移工具 在运行目录执行
+`dotnet ../longxin-migrator/Longxin.Migrator.dll --auto-upgrade`。
 版本 9 自动转换标准旧入口，并在修改模板前保存修订历史。无法识别的旧标签需先人工核对。
 新版 Web 已移除生成时的菜单和详情重写，必须完成模板升级和整站生成后再启动。
 首页推荐、产品总览、分类、公共菜单与详情均使用原生模板。
 桌面和移动导航通过 `stl:include` 共用 `wwwroot/include/longxin-business/product-menu.html`。
 修改公共菜单后需重新生成引用它的页面。
 
-验收前构建 Release 版 CLI 与 admin-check，使用本地原版运行目录及 Playwright Chromium，
+验收前构建 Release 版 迁移工具 与 admin-check，使用本地原版运行目录及 Playwright Chromium，
 执行 `python tools/longxin/native_news_template_audit.py`。脚本对临时副本升级两次，
 比较新闻页 375、1440 像素截图、四类卡片、产品目录及菜单，测试询价预填、博客筛选、分页、补正文和封面、清空、下线与复审。
 
@@ -92,7 +107,7 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 
 新闻、博客和客户案例的封面用于列表和推荐卡片，详情页仅展示正文中插入的图片。产品详情页保留产品主图。
 
-已部署旧模板的站点，先备份数据库和模板，在运行目录用新版 CLI 执行 `dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --upgrade-detail-images --site=1`，将 1 替换为实际站点 ID。命令匹配原有龙鑫封面标签、更新模板并重新生成整站，手工改写过的标签需单独核对。
+已部署旧模板的站点，先备份数据库和模板，在运行目录用新版 迁移工具 执行 `dotnet ../longxin-migrator/Longxin.Migrator.dll --upgrade-detail-images --site=1`，将 1 替换为实际站点 ID。命令匹配原有龙鑫封面标签、更新模板并重新生成整站，手工改写过的标签需单独核对。
 
 正文、封面、视频和附件均由后台字段或正文控制；没有配置视频就不生成视频区域。旧案例模板中的无效视频嵌入框已移除，LX-F16 的真实视频和产品目录附件已保留在对应字段中。
 
@@ -111,22 +126,22 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 所有业务详情使用 `<stl:content type="Body">`、`{Content.Title}`、`<stl:file>` 等原生标签，旧地址也使用相同模板。
 旧的 `stl:longxin` 注册仍保留用于兼容，升级后的标准模板已不再引用该标签。
 
-首次升级现有站点前停止服务并备份数据库及模板，然后发布 Web／CLI，执行下面「模板和重新导入」
+首次升级现有站点前停止服务并备份数据库及模板，然后发布 Web／迁移工具，执行下面「模板和重新导入」
 中的导入命令，最后启动服务。导入会一次性转换已有业务记录，并保留运营人员修改过的正文；
 再次导入不会重复编码内容。不要使用 `--update`，除非确实要恢复原稿。
 
 ## 原生编辑器字段升级
 
 从旧定制编辑器升级到五类业务的原生编辑器时，先停站，备份数据库、配置和站点文件。
-使用与新版 Web 同批构建的 CLI，在运行目录执行以下命令。将 1 替换为实际站点 ID。
+使用与新版 Web 同批构建的 迁移工具，在运行目录执行以下命令。将 1 替换为实际站点 ID。
 
 ```powershell
-dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --upgrade-editor-fields --site=1 --preview
-dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --upgrade-editor-fields --site=1
+dotnet ../longxin-migrator/Longxin.Migrator.dll --upgrade-editor-fields --site=1 --preview
+dotnet ../longxin-migrator/Longxin.Migrator.dll --upgrade-editor-fields --site=1
 ```
 
 命令仅补充默认字段的空显示名配置，不重导业务数据，不修改已有样式。重复执行应补充 0 项。
-启动新版 Web 前还需完成上面的模板升级。首次导入版本 2 清单、使用 CLI 恢复五类模板、Dokploy 自动升级
+启动新版 Web 前还需完成上面的模板升级。首次导入版本 2 清单、使用 迁移工具 恢复五类模板、Dokploy 自动升级
 都会执行同一配置步骤。若只希望升级字段，请避免使用会重建栏目样式的 `--manifest`。
 旧片段编辑器的逐条字段筛选已经移除，仍在使用片段模型的站点应先完成五类业务迁移。
 带人工配置的额外字段可能重新可见，请检查原生栏目样式。隐藏字段不提供权限隔离。
@@ -159,17 +174,17 @@ dotnet SSCMS.Web.dll --urls http://127.0.0.1:5080
 ```powershell
 python tools/longxin/build.py
 cd artifacts/longxin-runtime
-dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --manifest=../longxin/manifest.json --package=../longxin-business-template
+dotnet ../longxin-migrator/Longxin.Migrator.dll --manifest=../longxin/manifest.json --package=../longxin-business-template
 ```
 
 首次从旧版迁移前必须备份 SQLite。导入器将固定内容固化到模板，再删除已迁移的旧片段和旧栏目；保留管理员、表单及询盘。新版重复导入按业务来源标识识别，默认保留后台修改和固定 HTML 的手工调整，不重复添加。只有明确需要恢复静态原稿时才使用 `--update`，该选项会覆盖对应内容和模板。
 
-输出 `artifacts/longxin-business-template/` 及同名 ZIP，包含固定页面、资源、五类业务内容、字段和八类表单定义，不含管理员口令、数据库及询盘条目。请使用配套 CLI 恢复。发布联动和询盘处理仍有定制代码，尚未验证原版 SSCMS 独立运行。
+输出 `artifacts/longxin-business-template/` 及同名 ZIP，包含固定页面、资源、五类业务内容、字段和八类表单定义，不含管理员口令、数据库及询盘条目。请使用配套 迁移工具 恢复。发布联动和询盘处理仍有定制代码，尚未验证原版 SSCMS 独立运行。
 
 在另一个已初始化 SQLite 的空运行目录恢复：
 
 ```powershell
-dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --template=../longxin-business-template
+dotnet ../longxin-migrator/Longxin.Migrator.dll --template=../longxin-business-template
 ```
 
 也支持原生站点模板导入。恢复必须是空站点，栏目、内容、字段及表单需要一起导入。

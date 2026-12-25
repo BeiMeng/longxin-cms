@@ -12,7 +12,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-from native_editor_audit import BUILD, CLI, wait_for_generation
+from native_editor_audit import BUILD, MIGRATOR, wait_for_generation
 from native_news_check import ART, BASE, capture, copy_runtime, server
 
 OUT = ART / 'native-news-template-report'
@@ -192,7 +192,7 @@ def main():
 
             before = revisions()
             for attempt in range(2):
-                subprocess.run(['dotnet', CLI, 'longxin', 'import', '--auto-upgrade'],
+                subprocess.run(['dotnet', MIGRATOR, '--auto-upgrade'],
                                cwd=runtime, check=True, timeout=180)
                 current = {t: t.read_bytes() for t in files}
                 if not attempt:

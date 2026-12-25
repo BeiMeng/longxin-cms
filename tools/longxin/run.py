@@ -9,7 +9,7 @@ from urllib.request import urlopen
 
 CMS = Path(__file__).resolve().parents[2]
 RUNTIME = CMS/'artifacts/longxin-runtime'
-CLI = CMS/'artifacts/longxin-cli'
+MIGRATOR = CMS/'artifacts/longxin-migrator'
 
 
 def execute(*args, cwd=CMS):
@@ -24,7 +24,7 @@ if __name__ == '__main__':
     except OSError:
         pass
     execute('dotnet','publish','src/SSCMS.Web/SSCMS.Web.csproj','-c','Release','-o',str(RUNTIME),'-v','quiet')
-    execute('dotnet','publish','src/SSCMS.Cli/SSCMS.Cli.csproj','-c','Release','-o',str(CLI),'-v','quiet')
+    execute('dotnet','publish','tools/longxin/migrator/Longxin.Migrator.csproj','-c','Release','-o',str(MIGRATOR),'-v','quiet')
     execute(sys.executable,str(CMS/'tools/longxin/build.py'))
     config = RUNTIME/'sscms.json'
     if not config.exists():
@@ -49,7 +49,7 @@ if __name__ == '__main__':
     finally:
         service.terminate()
         service.wait(timeout=20)
-    execute('dotnet',str(CLI/'SSCMS.Cli.dll'),'longxin','import',
+    execute('dotnet',str(MIGRATOR/'Longxin.Migrator.dll'),
             '--manifest='+str(CMS/'artifacts/longxin/manifest.json'),cwd=RUNTIME)
     print('前台：http://127.0.0.1:5080/\n后台：http://127.0.0.1:5080/ss-admin/\n凭据：artifacts/longxin-runtime/local-admin.json\n按 Ctrl+C 停止服务。',flush=True)
     try:

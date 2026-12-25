@@ -29,6 +29,12 @@ artifacts/
 tools/**
 !tools/longxin/
 tools/longxin/**
+!tools/longxin/migrator/
+tools/longxin/migrator/**
+!tools/longxin/migrator/*.csproj
+!tools/longxin/migrator/*.cs
+!tools/longxin/longxin.css
+!tools/longxin/longxin.js
 !tools/longxin/NativePublishing.cs
 !tools/longxin/NativeEditorFields.cs
 !tools/longxin/NativeListTemplates.cs

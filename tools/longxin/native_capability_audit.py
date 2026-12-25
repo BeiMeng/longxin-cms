@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
-from native_editor_audit import BUILD, CLI, wait_for_generation
+from native_editor_audit import BUILD, MIGRATOR, wait_for_generation
 from native_news_check import ART, BASE, UPSTREAM, copy_runtime, server
 
 OUT = ART / 'p41-report'
@@ -139,7 +139,7 @@ def prepare_official(root, output):
                        check=True, timeout=300)
     runtime = copy_runtime(root)
     with (output / 'migration.log').open('w') as log:
-        subprocess.run(['dotnet', CLI, 'longxin', 'import', '--auto-upgrade'], cwd=runtime,
+        subprocess.run(['dotnet', MIGRATOR, '--auto-upgrade'], cwd=runtime,
                        check=True, stdout=log, stderr=subprocess.STDOUT, timeout=240)
     return runtime, project / 'bin/Release/net8.0'
 

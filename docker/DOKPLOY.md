@@ -135,10 +135,12 @@ DNS 指向服务器，外部 HTTPS 由 Dokploy/Traefik 提供。
 `wwwroot` 和 `config`，确认数据库及模板挂载正确。不要重新导入首次迁移包。
 
 推送到 `main` 后，已启用自动部署的应用会构建新镜像。未启用时点击 Deploy。
+镜像将独立迁移工具发布到 `/opt/longxin-migrator`，无需安装插件。
+如有自定义启动命令，请同步替换旧版 `/opt/longxin-cli` 路径及参数。
 镜像在启动 Web 前从 `/app` 执行以下命令，正常部署无需手工运行。
 
 ```sh
-dotnet /opt/longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade
+dotnet /opt/longxin-migrator/Longxin.Migrator.dll --auto-upgrade
 ```
 
 启动命令先为同时标记 `LongxinManaged` 和 `LongxinBusinessOnly` 的站点补充原生栏目字段配置。
@@ -149,7 +151,7 @@ dotnet /opt/longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade
 再从挂载正确的新版容器工作目录 `/app` 执行下面的命令，确认成功后再启动新版 Web。
 
 ```sh
-dotnet /opt/longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade
+dotnet /opt/longxin-migrator/Longxin.Migrator.dll --auto-upgrade
 ```
 
 该命令检查所有受管站点。`--upgrade-editor-fields` 只处理字段，不能代替模板升级。

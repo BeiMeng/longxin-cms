@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 from native_news_check import ART, CMS, copy_runtime, server
 
 OUT = ART / 'native-editor-report'
-CLI = CMS / 'src/SSCMS.Cli/bin/Release/net8.0/SSCMS.Cli.dll'
+MIGRATOR = CMS / 'tools/longxin/migrator/bin/Release/net8.0/Longxin.Migrator.dll'
 BUILD = CMS / 'tools/longxin/admin-check/bin/Release/net8.0'
 PAGES = dict(news='news.html', blog='blog.html', case='customer-cases.html',
              download='download-center.html', product='tube-metal-laser-cutting-machine.html')
@@ -29,7 +29,7 @@ CARDS = dict(news='.news-card', blog='.fr-article-card-alpha',
 
 def migrate(runtime, *args):
     with (OUT / 'migration.log').open('ab') as log:
-        subprocess.run(['dotnet', CLI, 'longxin', 'import', *args], cwd=runtime,
+        subprocess.run(['dotnet', MIGRATOR, *args], cwd=runtime,
                        stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
 
 
