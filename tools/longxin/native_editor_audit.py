@@ -51,6 +51,33 @@ def wait_for_generation(api):
     raise TimeoutError('静态生成队列在两分钟内未清空')
 
 
+LISTS = {**PAGES, 'product': 'product.html'}
+LINKS = dict(product=['home', 'news', 'blog', 'case', 'download'], news=['home'],
+             blog=['home'], case=['product'], download=[])
+
+
+def verify_bindings(db, channels):
+    ids = dict(channels, home=1)
+    rows = db.execute("select Id,TemplateType,RelatedFileName,CreatedFileFullName,DefaultTemplate "
+                      "from siteserver_Template where SiteId=1 order by Id").fetchall()
+    assert sum(t[1] == 'FileTemplate' for t in rows) == 24
+    home, = [t for t in rows if t[1] == 'IndexPageTemplate' and t[4]]
+    assert home[2:4] == ('Template/longxin-index.html', '@/index.html')
+    settings = {}
+    for kind, page in LISTS.items():
+        path, template, raw = db.execute(
+            'select FilePath,ChannelTemplateId,ExtendValues from siteserver_Channel where Id=?',
+            (ids[kind],)).fetchone()
+        assert path == page and (template, 'ChannelTemplate', 'longxin-' + page) in [
+            t[:3] for t in rows]
+        cfg = json.loads(raw)
+        assert cfg['isCreateChannelIfContentChanged']
+        linked = cfg.get('createChannelIdsIfContentChanged') or ''
+        assert set(filter(None, linked.split(','))) == {str(ids[k]) for k in LINKS[kind]}
+        settings[kind] = (path, template, linked)
+    return rows, settings
+
+
 def exercise(api, db, table, channel, kind, www, rapid):
     page = www / PAGES[kind]
     marker = 'TEST-' + uuid.uuid4().hex
@@ -71,6 +98,8 @@ def exercise(api, db, table, channel, kind, www, rapid):
         if kind in ('product', 'download'):
             content['longxinCategory'] = 'tube' if kind == 'product' else 'catalog'
         action = 'update' if item else 'insert'
+        linked = [www / ('index.html' if k == 'home' else LISTS[k]) for k in [kind, *LINKS[kind]]]
+        previous = {p: p.stat().st_mtime_ns for p in linked}
         result = api('cms/editor/actions/' + action, {
             'siteId': 1, 'channelId': channel, 'contentId': item, 'content': content,
             'linkTo': data['linkTo'], 'translates': [], 'isScheduled': False
@@ -107,6 +136,12 @@ def exercise(api, db, table, channel, kind, www, rapid):
             time.sleep(.25)
         else:
             raise AssertionError((kind, step, title in html, detail.exists()))
+        if not rapid:
+            for target in linked:
+                assert target.stat().st_mtime_ns > previous[target], (kind, step, target.name)
+                if kind == 'product':
+                    text = target.read_text(encoding='utf8')
+                    assert (marker in text) == checked and (not checked or title in text), target
         print(kind, step, '通过', flush=True)
 
 
@@ -140,11 +175,13 @@ def main():
             migrate(runtime, *args, '--preview')
             assert original == styles() and records == contents()
             migrate(runtime, '--auto-upgrade')
+            bindings = verify_bindings(db, channels)
             upgraded = styles()
             assert upgraded[:len(original)] == original
             assert all(row[1] in ('', None) for row in upgraded[len(original):])
             migrate(runtime, *args)
             migrate(runtime, '--auto-upgrade')
+            assert bindings == verify_bindings(db, channels)
             assert upgraded == styles() and records == contents()
             print('新增字段配置', len(upgraded) - len(original), flush=True)
             for name in ('SSCMS.Core.dll', 'SSCMS.Web.dll'):

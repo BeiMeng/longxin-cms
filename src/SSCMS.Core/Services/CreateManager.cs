@@ -159,7 +159,6 @@ namespace SSCMS.Core.Services
                 }
                 foreach (var templateId in await _templateRepository.GetAllFileTemplateIdsAsync(siteId))
                     await CreateFileAsync(siteId, templateId);
-                return;
             }
             var channelIdList = ListUtils.GetIntList(channelInfo.CreateChannelIdsIfContentChanged);
             if (channelInfo.IsCreateChannelIfContentChanged && !channelIdList.Contains(channelId))

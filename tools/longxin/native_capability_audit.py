@@ -1,4 +1,4 @@
-"""P4.1 只在一次性 SQLite 副本上验证官方发布与表单配置。"""
+"""在一次性 SQLite 副本上验证真实栏目绑定、官方发布与表单配置。"""
 import json
 import shutil
 import sqlite3
@@ -64,33 +64,14 @@ def check_forms(key, db, native):
         assert count == 1 and marker.encode() not in response and status == 403
 
 
-def configure(db, www):
-    # 用独立输出路径模拟将管材页和首页改绑为栏目、首页模板，保留原文件页作对照。
-    product, news = [db.execute('select Id from siteserver_Channel where SiteId=1 and IndexName=?',
-                                ('lx-business-' + k,)).fetchone()[0] for k in ('product', 'news')]
-    db.execute("update siteserver_Channel set FilePath='p41-tube.html' where Id=?", (product,))
-    cursor = db.execute(
-        "insert into siteserver_Template (Guid,SiteId,TemplateName,TemplateType,RelatedFileName,"
-        "CreatedFileFullName,CreatedFileExtName,DefaultTemplate) "
-        "select ?,SiteId,'P41 News',TemplateType,'longxin-news.html',CreatedFileFullName,"
-        "CreatedFileExtName,0 from siteserver_Template where TemplateType='ChannelTemplate' "
-        "and SiteId=1 and DefaultTemplate=1", (str(uuid.uuid4()),))
-    db.execute("update siteserver_Channel set FilePath='p41-news.html',ChannelTemplateId=? "
-               "where Id=?", (cursor.lastrowid, news))
-    db.execute("update siteserver_Template set RelatedFileName='longxin-' || ? "
-               "where TemplateType='ChannelTemplate' and SiteId=1 and DefaultTemplate=1", (TUBE,))
-    shutil.copy2(www / 'Template/longxin-index.html', www / 'p41-index-template.html')
-    db.execute("update siteserver_Template set RelatedFileName='p41-index-template.html', "
-               "CreatedFileFullName='@/p41-home.html' where SiteId=1 and TemplateType='IndexPageTemplate'")
-    db.commit()
-    return product, news
-
-
-def publish(api, db, www, product, news):
+def publish(api, db, www):
+    # 使用实际迁移结果，保留两个独立文件页作为手动生成的对照。
+    product, = db.execute("select Id from siteserver_Channel where SiteId=1 "
+                          "and IndexName='lx-business-product'").fetchone()
     editor = f'cms/editor?siteId=1&channelId={product}&contentId='
-    api('cms/settings/settingsCreateTrigger/actions/edit', dict(
-        siteId=1, channelId=product, isCreateChannelIfContentChanged=True,
-        createChannelIdsIfContentChanged=[news, 1]), api(editor+'0')['csrfToken'])
+    channels = ['index.html', 'product.html', 'news.html', 'blog.html',
+                'customer-cases.html', 'download-center.html']
+    files = [TUBE, 'about-us.html']
     marker = 'P41-' + uuid.uuid4().hex
     table, = db.execute('select TableName from siteserver_Site where Id=1').fetchone()
     assert table.isidentifier()
@@ -119,29 +100,29 @@ def publish(api, db, www, product, news):
         wait_for_generation(api)
         item, = db.execute(f'select Id from "{table}" where Title=?', (title,)).fetchone()
         detail = www / f'longxin-{item}.html'
-        pages = ['p41-tube.html', 'p41-news.html', 'p41-home.html', TUBE, 'news.html']
+        pages = channels + files
         print(step, '详情存在', detail.exists(), '含当前标题',
               [name for name in pages if contains(name, title)], flush=True)
-        assert all((www / name).exists() and contains(name, marker) == checked for name in pages[:3])
-        assert not checked or all(contains(name, title) for name in pages[:3])
-        assert not any(contains(name, marker) for name in pages[3:])
+        assert all((www / name).exists() and contains(name, marker) == checked for name in channels)
+        assert not checked or all(contains(name, title) for name in channels)
+        assert not any(contains(name, marker) for name in files)
         assert detail.exists() == checked
         assert existing.read_bytes() == previous
         if checked and step != 'empty':
             assert contains(detail.name, title)
         if step == 'empty':
-            assert f'#lx-model-{item}' in (www / pages[0]).read_text(encoding='utf8')
+            assert f'#lx-model-{item}' in (www / 'product.html').read_text(encoding='utf8')
         if step == 'again':
             ids = [db.execute("select Id from siteserver_Template where SiteId=1 "
                               "and TemplateType='FileTemplate' and RelatedFileName=?",
-                              ('longxin-' + name,)).fetchone()[0] for name in pages[3:]]
+                              ('longxin-' + name,)).fetchone()[0] for name in files]
             print('选中模板', ids, flush=True)
             result = api('cms/create/createFile', dict(siteId=1, templateIds=ids),
                          api(editor + str(item))['csrfToken'])
             assert result['value']
             wait_for_generation(api)
-            print('文件页结果', [contains(name, title) for name in pages[3:]], flush=True)
-            assert all(contains(name, title) for name in pages[3:])
+            print('文件页结果', [contains(name, title) for name in files], flush=True)
+            assert all(contains(name, title) for name in files)
             print('手动生成两个文件页成功', flush=True)
 
 
@@ -177,10 +158,9 @@ def main():
         with closing(sqlite3.connect(runtime / 'database.sqlite')) as db:
             key = forms(db)
             www = runtime / 'wwwroot'
-            channels = configure(db, www)
             with server(runtime, BUILD, 'official', OUT) as api:
                 check_forms(key, db, True)
-                publish(api, db, www, *channels)
+                publish(api, db, www)
             assert db.execute('pragma integrity_check').fetchone() == ('ok',)
 
 

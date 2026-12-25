@@ -230,7 +230,11 @@ namespace SSCMS.Cli.Jobs
             foreach (var page in manifest["pages"])
             {
                 var file = (string)page["file"]; var name = "LONX · " + file;
-                var template = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(site.Id, TemplateType.FileTemplate, name);
+                var template = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(
+                    site.Id, TemplateType.FileTemplate, name);
+                if (template == null && unifiedDetails && NativePublishing.IsManaged(file))
+                    template = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(
+                        site.Id, NativePublishing.TargetType(file), name);
                 template ??= new Template { SiteId = site.Id, TemplateType = TemplateType.FileTemplate, TemplateName = name, RelatedFileName = "longxin-" + file, CreatedFileFullName = file, CreatedFileExtName = ".html" };
                 if (template.Id == 0) template.Id = await _db.TemplateRepository.InsertAsync(template);
                 if (NativeListTemplates.Pages.Contains(file))
@@ -238,7 +242,7 @@ namespace SSCMS.Cli.Jobs
                     var current = await _paths.GetTemplateContentAsync(site, template);
                     if (string.IsNullOrWhiteSpace(current) || current.Trim() == NativeListTemplates.Legacy(file) || _update)
                         await _paths.WriteContentToTemplateFileAsync(site, template,
-                            await NativeListTemplates.LoadAsync(root, file), 0);
+                            NativeListTemplates.Layout(await NativeListTemplates.LoadAsync(root, file), file), 0);
                     continue;
                 }
                 var detailKey = (string)manifest["details"]?[file];
@@ -248,8 +252,7 @@ namespace SSCMS.Cli.Jobs
                 await _paths.WriteContentToTemplateFileAsync(site, template, html, 0);
             }
             _cache.Clear();
-            if (unifiedDetails) await UpgradeTemplatesAsync(site);
-            await _create.ExecuteAsync(site.Id, CreateType.All, 0, 0, 0, 0);
+            await GenerateBusinessAsync(site, unifiedDetails);
             if (!string.IsNullOrEmpty(_package)) await ExportBusinessAsync(site, root);
             await console.WriteSuccessAsync($"业务后台已收敛为 5 类，导入 {keep.Count} 条业务内容，清理 {obsolete.Count} 条旧迁移记录。");
         }
@@ -300,9 +303,28 @@ namespace SSCMS.Cli.Jobs
             _cache.Clear();
         }
 
+        private const int TemplateVersion = 10;
+        private const string VersionKey = "LongxinTemplateVersion";
+
+        private async Task GenerateBusinessAsync(Site site, bool unifiedDetails, bool restoring = false)
+        {
+            if (unifiedDetails)
+            {
+                await UpgradeTemplatesAsync(site);
+                await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
+                _cache.Clear();
+            }
+            await _create.ExecuteAsync(site.Id, CreateType.All);
+            // 生成失败时保留原版本，下次启动可重试。
+            if (unifiedDetails && site.Get<int>(VersionKey) < TemplateVersion)
+            {
+                site.Set(VersionKey, TemplateVersion);
+                await _db.SiteRepository.UpdateAsync(site);
+            }
+        }
+
         private async Task UpgradeManagedSitesAsync(IConsoleUtils console)
         {
-            const string versionKey = "LongxinTemplateVersion";
             foreach (var id in await _db.SiteRepository.GetSiteIdsAsync())
             {
                 var site = await _db.SiteRepository.GetAsync(id);
@@ -310,20 +332,15 @@ namespace SSCMS.Cli.Jobs
                 var added = await NativeEditorFields.ApplyAsync(_db, site);
                 if (added > 0) await console.WriteLineAsync($"站点 {id} 已补充 {added} 项原生字段配置。");
                 if (!site.Get<bool>("LongxinUnifiedDetails")) continue;
-                var version = site.Get<int>(versionKey);
-                if (version >= 9)
+                var version = site.Get<int>(VersionKey);
+                if (version >= TemplateVersion)
                 {
                     await console.WriteLineAsync($"龙鑫站点 {id} 模板版本 {version}，跳过升级。");
                     continue;
                 }
 
-                await UpgradeTemplatesAsync(site);
-                // 所有页面共用产品菜单，升级完成后统一重建一次。
-                await _create.ExecuteAsync(site.Id, CreateType.All);
-                // 生成失败时保留原版本，下次启动再次生成，包括已写入新标签的模板。
-                site.Set(versionKey, 9);
-                await _db.SiteRepository.UpdateAsync(site);
-                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 9。");
+                await GenerateBusinessAsync(site, true);
+                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 {TemplateVersion}。");
             }
         }
 

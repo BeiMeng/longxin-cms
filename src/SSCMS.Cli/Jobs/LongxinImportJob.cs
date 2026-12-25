@@ -353,8 +353,7 @@ namespace SSCMS.Cli.Jobs
             await LongxinNavigation.OrganizeAsync(_db, site);
             _cache.Clear();
             await NativeEditorFields.ApplyAsync(_db, site);
-            if (site.Get<bool>("LongxinUnifiedDetails")) await UpgradeTemplatesAsync(site);
-            await _create.ExecuteAsync(site.Id, CreateType.All, 0, 0, 0, 0);
+            await GenerateBusinessAsync(site, site.Get<bool>("LongxinUnifiedDetails"), restoring: true);
             await console.WriteSuccessAsync($"原生模板已恢复到站点 {site.Id}");
         }
     }
