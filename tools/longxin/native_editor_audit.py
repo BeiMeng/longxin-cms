@@ -79,7 +79,7 @@ def verify_bindings(db, channels):
 
 
 def exercise(api, db, table, channel, kind, www, rapid):
-    page = www / PAGES[kind]
+    page = www / LISTS[kind]
     marker = 'TEST-' + uuid.uuid4().hex
     image, = db.execute(f'select ImageUrl from "{table}" where ImageUrl<>? limit 1',
                         ('',)).fetchone()

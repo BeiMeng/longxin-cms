@@ -118,7 +118,7 @@ def audit():
                 page.screenshot(path=str(OUTPUT / f'native-detail-{id}.png'), full_page=True)
                 page.close()
 
-            for kind, list_file in [('product', 'tube-metal-laser-cutting-machine.html'),
+            for kind, list_file in [('product', 'product.html'),
                                     ('news', 'news.html'), ('blog', 'blog.html'),
                                     ('case', 'customer-cases.html')]:
                 marker = 'NATIVE AUDIT ' + kind.upper() + ' ' + str(time.time_ns())[-6:]

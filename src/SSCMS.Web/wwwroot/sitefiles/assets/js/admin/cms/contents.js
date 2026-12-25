@@ -63,10 +63,6 @@ var methods = {
       var res = response.data;
 
       $this.root = [res.root];
-      if (!reload && res.defaultChannelId > 0) {
-        if ($this.channelId === $this.siteId) $this.channelId = res.defaultChannelId;
-        $this.apiList($this.channelId, 1);
-      }
       if (!reload) {
         utils.loadExternals(res.cssUrls, res.jsUrls);
         $this.siteUrl = res.siteUrl;
@@ -542,13 +538,8 @@ var methods = {
 
   btnChannelClick: function(data) {
     if (data.disabled) return;
-    this.channelId = data.targetChannelId || data.value;
-    this.apiList(this.channelId, 1);
-    if (data.targetChannelId && this.$refs.tree) {
-      this.$refs.tree.setCurrentKey(this.channelId);
-      var node = this.$refs.tree.getNode(this.channelId);
-      while (node) { node.expanded = true; node = node.parent; }
-    }
+    this.channelId = data.value;
+    this.apiList(data.value, 1);
   },
 
   filterNode: function(value, data) {

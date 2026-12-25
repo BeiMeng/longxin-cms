@@ -53,7 +53,7 @@ namespace SSCMS.Core.Tests.Utils
         }
 
         [Fact]
-        public void RunningGenerationAndWholeChannelCannotSuppressLaterUpdates()
+        public void OfficialQueueCombinesDuplicateFilesAndPendingChannelContents()
         {
             const int site = 987654;
             var manager = new CreateManager(null, null, new TaskManager(), null, null, null, null, null, null);
@@ -69,7 +69,7 @@ namespace SSCMS.Core.Tests.Utils
                 manager.AddPendingTask(TaskFor(CreateType.File));
                 manager.AddPendingTask(TaskFor(CreateType.AllContent));
                 manager.AddPendingTask(TaskFor(CreateType.Content));
-                Assert.Equal(count + 4, manager.PendingTaskCount);
+                Assert.Equal(count + 2, manager.PendingTaskCount);
             }
             finally
             {

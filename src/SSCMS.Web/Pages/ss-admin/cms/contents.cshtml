@@ -56,7 +56,7 @@
 }
 
 <el-container>
-  <el-scrollbar class="scrollbar" style="padding-top: 5px; padding-left: 5px; width: 260px; min-width: 260px;" :style="{height: asideHeight + 'px'}">
+  <el-scrollbar class="scrollbar" style="padding-top: 5px; padding-left: 5px; width: 200px; min-width: 200px;" :style="{height: asideHeight + 'px'}">
 
     <el-input
       placeholder="请输入栏目名称/栏目Id"
@@ -80,7 +80,7 @@
       <span slot-scope="{ node, data }" :class="{disabled: node.disabled}">
         <el-link :underline="false" :type="permissions && channelId === data.value ? 'primary' : 'info'" :href="getChannelUrl(data)" v-on:click.stop.native target="_blank"><i class="el-icon-link"></i></el-link>
         <el-tooltip open-delay="1000" effect="dark" :content="node.label" placement="bottom">
-          <span :class="permissions && channelId === data.value ? 'el-link el-link--primary' : ''">{{ node.label }}<template v-if="!data.isFolder"> ({{ data.count }})</template></span>
+          <span :class="permissions && channelId === data.value ? 'el-link el-link--primary' : ''">{{ node.label }} ({{ data.count }})</span>
         </el-tooltip>
       </span>
     </el-tree>

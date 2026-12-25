@@ -17,9 +17,15 @@ namespace SSCMS.Core.Services
         {
             lock (LockObject)
             {
-                // 执行中的任务可能已经读取旧数据。仅合并尚未执行的同一目标；
-                // 整栏生成只遍历已审核记录，不能吞掉单条下线时的删除任务。
-                if (PendingTasks.Any(taskInfo => !taskInfo.Executing &&
+                if (task.CreateType == CreateType.Content)
+                {
+                    if (PendingTasks.Any(taskInfo =>
+                        taskInfo.CreateType == CreateType.AllContent && taskInfo.ChannelId == task.ChannelId))
+                    {
+                        return;
+                    }
+                }
+                if (PendingTasks.Any(taskInfo =>
                     task.CreateType == taskInfo.CreateType && task.SiteId == taskInfo.SiteId &&
                     task.ChannelId == taskInfo.ChannelId && task.ContentId == taskInfo.ContentId &&
                     task.FileTemplateId == taskInfo.FileTemplateId && task.SpecialId == taskInfo.SpecialId))
@@ -30,7 +36,6 @@ namespace SSCMS.Core.Services
 
                 _taskManager.Queue(async token =>
                 {
-                    lock (LockObject) task.Executing = true;
                     try
                     {
                         var start = DateTime.Now;
@@ -51,13 +56,21 @@ namespace SSCMS.Core.Services
             }
         }
 
-        public int PendingTaskCount
-        {
-            get
-            {
-                lock (LockObject) return PendingTasks.Sum(task => task.PageCount);
-            }
-        }
+        public int PendingTaskCount => PendingTasks.Count == 0 ? 0 : PendingTasks.Sum(taskInfo => taskInfo.PageCount);
+
+        //public CreateTask GetFirstPendingTask()
+        //{
+        //    lock (LockObject)
+        //    {
+        //        var taskInfo = PendingTasks.FirstOrDefault(task => !task.Executing);
+        //        if (taskInfo == null) return null;
+        //        //var taskInfo = PendingTasks[0];
+        //        taskInfo.Executing = true;
+        //        PendingTasks.Remove(taskInfo);
+        //        PendingTasks.Add(taskInfo);
+        //        return taskInfo;
+        //    }
+        //}
 
         private void RemovePendingTask(CreateTask task)
         {
@@ -119,14 +132,7 @@ namespace SSCMS.Core.Services
             var filesCount = 0;
             var specialsCount = 0;
 
-            CreateTask[] pending;
-            CreateTaskLog[] logs;
-            lock (LockObject)
-            {
-                pending = PendingTasks.ToArray();
-                logs = TaskLogs.ToArray();
-            }
-            foreach (var taskInfo in pending)
+            foreach (var taskInfo in PendingTasks.ToArray())
             {
                 if (taskInfo.SiteId != siteId) continue;
                 
@@ -169,7 +175,7 @@ namespace SSCMS.Core.Services
             //}
 
             // https://www.tutorialspoint.com/why-the-error-collection-was-modified-enumeration-operation-may-not-execute-occurs-and-how-to-handle-it-in-chash#:~:text=Why%20the%20error%20Collection%20was%20modified%3B%20enumeration%20operation,modified%20%28data%20added%20or%20removed%29%20during%20the%20runtime.
-            foreach (var logInfo in logs)
+            foreach (var logInfo in TaskLogs.ToList())
             {
                 if (logInfo.SiteId != siteId) continue;
                 var summaryItem = new CreateTaskSummaryItem(logInfo);

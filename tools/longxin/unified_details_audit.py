@@ -108,6 +108,16 @@ def audit(runtime, base, output, exercise):
                             'content': value['content'], 'linkTo': value['linkTo'], 'translates': [], 'isScheduled': False})
                     assert response.ok and response.json()['value']
 
+                def generate_alias(record, file):
+                    site = record['SiteId']
+                    template, = db.execute("select Id from siteserver_Template where SiteId=? "
+                                           "and TemplateType='FileTemplate' and RelatedFileName=?",
+                                           (site, 'longxin-' + file)).fetchone()
+                    response = context.request.post(base + '/api/admin/cms/create/createFile',
+                        headers={**headers, 'X-CSRF-TOKEN': editor(record)['csrfToken']},
+                        data={'siteId': site, 'templateIds': [template]})
+                    assert response.ok and response.json()['value']
+
                 video = next(row['VideoUrl'] for row in by_source.values() if row['VideoUrl'])
                 if video.startswith('@/'):
                     video = '/' + video[2:]
@@ -120,6 +130,7 @@ def audit(runtime, base, output, exercise):
                     changed['content']['videoUrl'] = video
                     try:
                         save(record, changed)
+                        generate_alias(record, file)
                         for path in [file, 'longxin-' + str(record['Id']) + '.html']:
                             wait_for(lambda: marker in (runtime / 'wwwroot' / path).read_text(encoding='utf8'))
                         old = inspect(file)
@@ -129,9 +140,10 @@ def audit(runtime, base, output, exercise):
                         restored = editor(record)
                         restored['content'] = original['content']
                         save(record, restored)
+                        generate_alias(record, file)
                         for path in [file, 'longxin-' + str(record['Id']) + '.html']:
                             wait_for(lambda: marker not in (runtime / 'wwwroot' / path).read_text(encoding='utf8'))
-                    results.append({'alias': file, 'nativeEditUpdatesBoth': True, 'videoControlledByField': True})
+                    results.append({'alias': file, 'manualGenerationUpdatesAlias': True, 'videoControlledByField': True})
             browser.close()
         (output / 'report.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf8')
         print(json.dumps({'details': len(details), 'checks': len(results), 'exercise': exercise,

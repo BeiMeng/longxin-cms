@@ -1,8 +1,10 @@
-"""用官方运行程序集验证版本 11 的五类栏目配置，不增加展示栏目。"""
+"""对照官方与项目运行程序集，验证版本 11 的五类栏目配置。"""
+import argparse
 import json
 import re
 import shutil
 import sqlite3
+import subprocess
 import tempfile
 import uuid
 from collections import Counter
@@ -13,18 +15,21 @@ from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
 from native_capability_audit import prepare_official
-from native_editor_audit import BUILD, LISTS, PAGES, fields, verify_bindings, wait_for_generation
+from native_editor_audit import BUILD, LISTS, MIGRATOR, PAGES, fields, verify_bindings, wait_for_generation
 from native_menu_audit import DETAIL, editor_update, menu, visit
-from native_news_check import ART, BASE, UPSTREAM, server
+from native_news_check import ART, BASE, CMS, UPSTREAM, copy_runtime, server
 from native_news_template_audit import catalog_snapshot, other_lists, snapshot
 
 OUT = ART / 'p6-report'
+CURRENT = ART / 'native-runtime-current'
 
 
-def verify(runtime, build):
+def verify(runtime, build, output):
+    current = build == BUILD
     root = runtime.parent.resolve()
     if (root.parent != ART.resolve() or not root.name.startswith('p6-')
-            or runtime.resolve() != root / 'runtime' or not build.resolve().is_relative_to(root / 'src')):
+            or runtime.resolve() != root / 'runtime' or
+            (not current and not build.resolve().is_relative_to(root / 'src'))):
         raise ValueError('只允许操作本次核对创建的临时站点和官方构建目录')
     www = runtime / 'wwwroot'
     templates = sorted((www / 'Template').glob('longxin-*.html'))
@@ -38,8 +43,10 @@ def verify(runtime, build):
     for name in ('SSCMS.Core.dll', 'SSCMS.Web.dll', 'SSCMS.dll', 'Datory.dll'):
         shutil.copy2(build / name, runtime / name)
     js = Path('wwwroot/sitefiles/assets/js/admin/cms/contents.js')
-    shutil.copy2(build.parents[2] / js, runtime / js)
-    report = dict(upstream=UPSTREAM)
+    web = CMS / 'src/SSCMS.Web' if current else build.parents[2]
+    shutil.copy2(web / js, runtime / js)
+    phase = 'current' if current else 'official'
+    report = dict(upstream=UPSTREAM, phase=phase)
     with closing(sqlite3.connect(runtime / 'database.sqlite')) as db:
         db.execute('delete from siteserver_FormData')
         db.commit()
@@ -51,7 +58,7 @@ def verify(runtime, build):
         verify_bindings(db, channels)
         product = channels['product']
         editor = f'cms/editor?siteId=1&channelId={product}&contentId='
-        with server(runtime, BUILD, 'official', OUT) as api:
+        with server(runtime, BUILD, phase, output) as api:
             token = api(editor + '0')['csrfToken']
             report['fields'] = {k: len(v) for k, v in fields(api, channels).items()}
             tree = api('cms/contents/contents/actions/tree', dict(siteId=1, reload=False), token)
@@ -94,7 +101,7 @@ def verify(runtime, build):
                   report['otherListsEqual'], report['dynamicMenus'], flush=True)
             report['publish'] = publish(api, db, table, channels, www, editor)
         assert db.execute('pragma integrity_check').fetchone() == ('ok',)
-    (OUT / 'result.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf8')
+    (output / 'result.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf8')
 
 
 def publish(api, db, table, channels, www, editor):
@@ -166,13 +173,47 @@ def publish(api, db, table, channels, www, editor):
     return results
 
 
+def compare():
+    def load(folder):
+        result = json.loads((folder / 'result.json').read_text(encoding='utf8'))
+        # 升级前后可能保留不同的历史文件。比较清空输出后整站重建的结果。
+        result['generated'] = result.pop('details')['after']
+        result.pop('emptyBodyExtras')
+        result.pop('phase', None)
+        for step in ('edit', 'offline'):
+            row = result['publish'][step]
+            row['manualAliasEmpty'] = row.pop('manualAliasBytes') == 0
+        return result
+
+    official, current = load(OUT), load(CURRENT)
+    differences = [k for k in official.keys() | current.keys() if official.get(k) != current.get(k)]
+    if differences:
+        raise AssertionError('与官方对照结果不符的项目为 ' + ', '.join(sorted(differences)))
+    print('两份报告的栏目、页面、生成数量、动态菜单与发布结果一致')
+
+
 def main():
     if not __debug__:
         raise RuntimeError('请启用断言')
-    OUT.mkdir(exist_ok=True)
-    (OUT / 'result.json').unlink(missing_ok=True)
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--compare', action='store_true', help='只比较已有的两份报告')
+    mode.add_argument('--current', action='store_true', help='检查本地构建的项目版')
+    args = parser.parse_args()
+    if args.compare:
+        return compare()
+    current = args.current
+    output = CURRENT if current else OUT
+    output.mkdir(exist_ok=True)
+    (output / 'result.json').unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(dir=ART, prefix='p6-') as tmp:
-        verify(*prepare_official(Path(tmp), OUT))
+        if current:
+            runtime = copy_runtime(Path(tmp))
+            subprocess.run(['dotnet', MIGRATOR, '--auto-upgrade'], cwd=runtime,
+                           check=True, timeout=240)
+            verify(runtime, BUILD, output)
+        else:
+            verify(*prepare_official(Path(tmp), output), output)
 
 
 if __name__ == '__main__':

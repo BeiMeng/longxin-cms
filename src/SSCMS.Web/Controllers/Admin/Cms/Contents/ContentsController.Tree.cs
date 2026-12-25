@@ -27,20 +27,15 @@ namespace SSCMS.Web.Controllers.Admin.Cms.Contents
 
             var root = await _channelRepository.GetCascadeAsync(site, channel, async summary =>
             {
-                var currentChannel = await _channelRepository.GetAsync(summary.Id);
-                if (site.Get<bool>("LongxinManaged") && currentChannel.Get<bool>("LongxinInternal")) return null;
                 var visible = visibleChannelIds.Contains(summary.Id);
                 if (!visible) return null;
                 
                 var disabled = !enabledChannelIds.Contains(summary.Id);
-                var current = await _contentRepository.GetSummariesAsync(site, currentChannel, currentChannel.IsAllContents);
+                var current = await _contentRepository.GetSummariesAsync(site, summary);
 
                 return new
                 {
                     current.Count,
-                    IsFolder = site.Get<bool>("LongxinManaged") && (summary.Id == site.Id ||
-                        currentChannel.Get<bool>("LongxinFolder") && currentChannel.ChannelName != "管材产品列表" && currentChannel.ChannelName != "新闻列表"),
-                    TargetChannelId = currentChannel.Get<int>("LongxinLandingChannelId"),
                     Disabled = disabled
                 };
             });
@@ -56,7 +51,6 @@ namespace SSCMS.Web.Controllers.Admin.Cms.Contents
                 return new TreeResult
                 {
                     Root = root,
-                    DefaultChannelId = site.Get<int>("LongxinDefaultChannelId"),
                     CssUrls = cssUrls,
                     JsUrls = jsUrls,
                     SiteUrl = siteUrl,

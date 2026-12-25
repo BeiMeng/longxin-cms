@@ -124,7 +124,6 @@ namespace SSCMS.Web.Controllers.Admin.Cms.Contents
 
         public class TreeResult
         {
-            public int DefaultChannelId { get; set; }
             public Cascade<int> Root { get; set; }
             public List<string> CssUrls { get; set; }
             public List<string> JsUrls { get; set; }

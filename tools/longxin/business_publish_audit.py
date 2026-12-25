@@ -60,7 +60,7 @@ if __name__ == '__main__':
         image=db.execute(f'select ImageUrl from "{table}" where ImageUrl <> ? limit 1',('',)).fetchone()[0]
         file_url=db.execute(f'select FileUrl from "{table}" where ChannelId=? limit 1',(channels['download'],)).fetchone()[0]
         reports=[]
-        for kind,file in [('product','tube-metal-laser-cutting-machine.html'),('news','news.html'),
+        for kind,file in [('product','product.html'),('news','news.html'),
                           ('blog','blog.html'),('case','customer-cases.html'),('download','download-center.html')]:
             channel=channels[kind];result=editor(channel)
             marker='BUSINESS AUDIT '+kind.upper()
@@ -88,12 +88,24 @@ if __name__ == '__main__':
                 wait_for(lambda:not (RUNTIME/f'wwwroot/longxin-{id}.html').exists())
             reports.append({'kind':kind,'insert':True,'update':True,'unpublish':True})
         product_id=db.execute(f'select Id from "{table}" where Source=?',('business-product-56a006b2a588ee04',)).fetchone()[0]
+        def generate_files():
+            names = ['tube-metal-laser-cutting-machine.html', 'sheet-metal-laser-cutting-machine.html',
+                     'products-lx-f16.html']
+            ids = [db.execute("select Id from siteserver_Template where SiteId=1 "
+                              "and TemplateType='FileTemplate' and RelatedFileName=?",
+                              ('longxin-' + name,)).fetchone()[0] for name in names]
+            csrf = editor(channels['product'])['csrfToken']
+            assert api('cms/create/createFile', dict(siteId=1, templateIds=ids), csrf)['value']
+            wait_for(lambda: not any(t['isPending'] for t in
+                                     api('cms/create/createStatus?siteId=1')['value']['tasks']))
+
         original=editor(channels['product'],product_id)
         changed=json.loads(json.dumps(original))
         changed['content'].update(title='LX-AUDIT-F16',imageUrl=image,
             body=original['content']['body']+'<p>ORIGINAL DETAIL AUDIT</p>')
         try:
             assert save(channels['product'],changed,'update')['value']
+            generate_files()
             wait_for(lambda:'LX-AUDIT-F16' in text('tube-metal-laser-cutting-machine.html'))
             wait_for(lambda:'ORIGINAL DETAIL AUDIT' in text('products-lx-f16.html'))
             from bs4 import BeautifulSoup
@@ -104,6 +116,7 @@ if __name__ == '__main__':
             changed=editor(channels['product'],product_id)
             changed['content']['longxinCategory']='sheet'
             assert save(channels['product'],changed,'update')['value']
+            generate_files()
             def listed(file):
                 return any('LX-AUDIT-F16' in x.get_text() for x in
                            BeautifulSoup(text(file),'html.parser').select('.lx-card'))
@@ -113,6 +126,7 @@ if __name__ == '__main__':
         finally:
             original['csrfToken']=editor(channels['product'],product_id)['csrfToken']
             assert save(channels['product'],original,'update')['value']
+            generate_files()
         db.close()
         out=CMS/'artifacts/longxin-business-admin/publish-report.json'
         out.write_text(json.dumps(reports,ensure_ascii=False,indent=2),encoding='utf8')

@@ -148,7 +148,7 @@ def verify(api, db, www, pages, editor, product, official):
                        (product, source)).fetchone()
     other = next(p for p in www.glob('longxin-*.html') if p.name != f'longxin-{item}.html'
                  and 'lx-source' in p.read_text(encoding='utf8'))
-    # METALEX 的旧编号是静态跳转页，由旧网址兼容逻辑维护。
+    # 历史跳转文件不属于现有内容，官方生成器不维护它。
     redirects = {p: p.read_bytes() for p in www.glob('longxin-*.html')
                  if b'<!--longxin-metalex-alias-->' in p.read_bytes()}
 
@@ -156,6 +156,10 @@ def verify(api, db, www, pages, editor, product, official):
         return {p.name: p.stat().st_mtime_ns for p in www.glob('longxin-*.html')
                 if p.name != f'longxin-{item}.html' and p not in redirects}
 
+    ids = [db.execute("select Id from siteserver_Template where SiteId=1 "
+                      "and TemplateType='FileTemplate' and RelatedFileName=?",
+                      ('longxin-' + name,)).fetchone()[0]
+           for name in lists + aliases] if not official else []
     stable = history()
     assert stable
     print('跟踪其余详情文件', len(stable), flush=True)
@@ -186,6 +190,11 @@ def verify(api, db, www, pages, editor, product, official):
             checked = step != 'offline'
             body = '' if step == 'empty' else original
             editor_update(api, editor, item, title, checked, body)
+            if ids:
+                # 官版只自动生成绑定的栏目。运营人员在后台另行生成独立文件模板。
+                token = api(editor + '0')['csrfToken']
+                assert api('cms/create/createFile', dict(siteId=1, templateIds=ids), token)['value']
+                wait_for_generation(api)
             assert history() == stable
             assert all(p.read_bytes() == old for p, old in redirects.items())
             rows = menu(www)
@@ -207,14 +216,10 @@ def verify(api, db, www, pages, editor, product, official):
                 assert card and title in card.get_text()
             else:
                 assert card is None
-            assert (www / f'longxin-{item}.html').exists() == (checked and (official or bool(body)))
+            assert (www / f'longxin-{item}.html').exists() == checked
             response = page.goto(BASE + '/' + DETAIL, wait_until='networkidle')
             if checked and body:
                 assert response.status == 200 and title in page.locator('main h1').inner_text()
-            elif not official:
-                assert response.status == 404 and not (www / DETAIL).exists()
-                assert marker not in page.content()
-                print(step, '旧地址文件已清除，HTTP', response.status, flush=True)
             else:
                 assert marker not in page.content()
                 print(step, '旧网址响应', response.status, '正文长度',

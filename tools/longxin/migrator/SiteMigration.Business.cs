@@ -84,7 +84,6 @@ namespace Longxin.Migration
                 channel.ContentFilePathRule = "/longxin-{@contentId}.html";
                 channel.IsCreateBanned = category.Key == "download";
                 channel.Set("LongxinBusinessKind", category.Key);
-                channel.Set("LongxinDetailOnly", true);
                 channel.ParentId = site.Id;
                 channel.ParentsPath = new List<int> { site.Id }; channel.ParentsCount = 1;
                 channel.Taxis = channels.Count + 2;
@@ -201,7 +200,7 @@ namespace Longxin.Migration
             site.Set("LongxinManaged", true); site.Set("LongxinBusinessOnly", true);
             if (unifiedDetails) site.Set("LongxinUnifiedDetails", true);
             if (manifest["fixedRecommendations"] is JArray) site.Set("LongxinPrimaryContentOnly", true);
-            site.Set("LongxinDefaultChannelId", channels["product"].Id); site.IsCreateWithJQuery = false;
+            site.IsCreateWithJQuery = false;
             await _db.SiteRepository.UpdateAsync(site);
 
             _cache.Clear();

@@ -148,11 +148,6 @@ namespace SSCMS.Core.Services
             if (siteId <= 0 || channelId <= 0) return;
 
             var channelInfo = await _channelRepository.GetAsync(channelId);
-            if (!string.IsNullOrEmpty(channelInfo.Get<string>("LongxinBusinessKind")))
-            {
-                foreach (var templateId in await _templateRepository.GetAllFileTemplateIdsAsync(siteId))
-                    await CreateFileAsync(siteId, templateId);
-            }
             var channelIdList = ListUtils.GetIntList(channelInfo.CreateChannelIdsIfContentChanged);
             if (channelInfo.IsCreateChannelIfContentChanged && !channelIdList.Contains(channelId))
             {

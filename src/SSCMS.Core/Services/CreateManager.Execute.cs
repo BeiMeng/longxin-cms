@@ -1,10 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Datory;
 using SSCMS.Configuration;
 using SSCMS.Core.StlParser.StlElement;
 using SSCMS.Core.StlParser.Utility;
@@ -254,13 +251,6 @@ namespace SSCMS.Core.Services
             {
                 return;
             }
-            if (channel.Get<bool>("LongxinDetailOnly") &&
-                string.IsNullOrWhiteSpace(string.IsNullOrEmpty(channel.Get<string>("LongxinBusinessKind"))
-                    ? contentInfo.Get<string>("LongxinDetail") : contentInfo.Body))
-            {
-                await DeleteContentAsync(site, channel.Id, contentId);
-                return;
-            }
 
             if (!contentInfo.Checked)
             {
@@ -466,43 +456,11 @@ namespace SSCMS.Core.Services
 
             var filePath = await _pathManager.ParseSitePathAsync(site, template.CreatedFileFullName);
 
-            string legacyPath = null;
-            if (site.Get<bool>("LongxinUnifiedDetails") && template.RelatedFileName?.StartsWith("longxin-") == true)
-            {
-                var source = LongxinPublishing.BoundSource(await _pathManager.GetTemplateContentAsync(site, template));
-                if (source != null)
-                {
-                    var repo = await _contentRepository.GetRepositoryAsync(site.TableName);
-                    var match = await repo.GetAsync(Q.Where(nameof(Content.SiteId), siteId)
-                        .Where(nameof(Content.Source), source).Where(nameof(Content.Checked), true));
-
-                    // 迁移前的 METALEX 曾生成 647 号静态页。只接管已确认的孤立副本。
-                    if (Path.GetFileName(filePath) == LongxinPublishing.MetalexPage)
-                    {
-                        var old = Path.Combine(Path.GetDirectoryName(filePath), "longxin-647.html");
-                        if (File.Exists(old) && await repo.GetAsync(Q.Where(nameof(Content.Id), 647)) == null &&
-                            LongxinPublishing.IsHistoricalMetalex(await File.ReadAllTextAsync(old)))
-                            legacyPath = old;
-                    }
-                    if (match == null || !LongxinBusiness.HasDetail(match))
-                    {
-                        FileUtils.DeleteFileIfExists(filePath);
-                        if (legacyPath != null) FileUtils.DeleteFileIfExists(legacyPath);
-                        return;
-                    }
-                }
-            }
             await ExecuteAsync(site, template, filePath);
-            if (legacyPath != null)
-            {
-                // 旧链接只保留跳转，不再单独保存一份容易过期的正文。
-                await FileUtils.WriteTextAsync(legacyPath, """
-                    <!doctype html><!--longxin-metalex-alias--><html lang="en"><head>
-                    <meta charset="utf-8"><title>METALEX 2026</title>
-                    <meta http-equiv="refresh" content="0;url=news-lonx-global-tour-metalex-2026.html">
-                    </head><body><a href="news-lonx-global-tour-metalex-2026.html">METALEX 2026</a></body></html>
-                    """);
-            }
+
+            //var contentBuilder = new StringBuilder(await _pathManager.GetTemplateContentAsync(site, template));
+            //await _parseManager.ParseAsync(contentBuilder, filePath, false);
+            //await GenerateFileAsync(filePath, contentBuilder);
         }
 
         private async Task ExecuteSpecialAsync(int siteId, int specialId)
@@ -526,32 +484,14 @@ namespace SSCMS.Core.Services
         {
             if (string.IsNullOrEmpty(filePath)) return;
 
-            var site = _parseManager.PageInfo.Site;
-            var html = contentBuilder.ToString();
-            // 先写完再替换，避免访问者在整站发布过程中读到空文件或半页内容。
-            if (site.Get<bool>("LongxinBusinessOnly"))
-            {
-                var temporary = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    await FileUtils.WriteTextAsync(temporary, html);
-                    File.Move(temporary, filePath, true);
-                }
-                finally
-                {
-                    File.Delete(temporary);
-                }
-                return;
-            }
-
             try
             {
-                await FileUtils.WriteTextAsync(filePath, html);
+                await FileUtils.WriteTextAsync(filePath, contentBuilder.ToString());
             }
             catch
             {
                 FileUtils.RemoveReadOnlyAndHiddenIfExists(filePath);
-                await FileUtils.WriteTextAsync(filePath, html);
+                await FileUtils.WriteTextAsync(filePath, contentBuilder.ToString());
             }
         }
     }

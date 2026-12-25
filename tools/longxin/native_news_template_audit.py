@@ -131,7 +131,7 @@ def exercise(api, db, www, baseline):
         current = snapshot(www)
         assert current[:len(baseline)] == baseline
         assert len(current) == len(baseline) + int(checked)
-        assert detail.exists() == body
+        assert detail.exists() == checked
         if checked:
             card = cards(www)[-1]
             assert card.h2.get_text(strip=True) == title
