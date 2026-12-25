@@ -1,0 +1,16 @@
+<script>
+(() => {
+  function showEvent() {
+    const card = document.getElementById('lx-mactech');
+    if (!card || location.hash !== '#lx-mactech') return;
+    const swiper = card.closest('.news-swiper')?.swiper;
+    if (swiper) {
+      const i = Number(card.dataset.swiperSlideIndex ?? [...swiper.slides].indexOf(card));
+      if (swiper.params.loop) swiper.slideToLoop(i, 0); else swiper.slideTo(i, 0);
+    }
+    card.scrollIntoView({block:'center',inline:'nearest'});
+  }
+  window.addEventListener('hashchange', showEvent);
+  window.addEventListener('load', showEvent);
+})();
+</script>

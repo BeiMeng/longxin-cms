@@ -149,6 +149,7 @@ def main():
         www = runtime / 'wwwroot'
         templates = [www / 'Template' / f'longxin-{page}.html'
                      for page in ('news', 'blog', 'download-center', 'customer-cases')]
+        all_templates = list((www / 'Template').glob('longxin-*.html'))
         baseline = snapshot(www)
         others = other_lists(www)
         assert len(baseline) == 12
@@ -161,14 +162,16 @@ def main():
                 return db.execute('select count(*) from siteserver_TemplateLog').fetchone()[0]
 
             before = revisions()
-            legacy = sum('<stl:longxin' in t.read_text(encoding='utf8') for t in templates)
+            legacy = sum('<stl:longxin' in t.read_text(encoding='utf8') for t in all_templates)
             for _ in range(2):
                 subprocess.run(['dotnet', CLI, 'longxin', 'import', '--auto-upgrade'],
                                cwd=runtime, check=True, timeout=180)
                 assert revisions() == before + legacy
-                for template in templates:
+                for template in all_templates:
                     text = template.read_text(encoding='utf8')
-                    assert '<stl:contents' in text and '<stl:longxin' not in text
+                    assert '<stl:longxin' not in text
+                    if template in templates:
+                        assert '<stl:contents' in text
                     assert '@@BUSINESS:' not in text and '__FILTER__' not in text
                 assert snapshot(www) == baseline
                 assert other_lists(www) == others

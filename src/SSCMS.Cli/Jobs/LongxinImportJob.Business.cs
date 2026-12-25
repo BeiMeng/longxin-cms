@@ -260,7 +260,7 @@ namespace SSCMS.Cli.Jobs
             var targets = new List<Template>();
             foreach (var page in NativeListTemplates.Pages)
             {
-                if (page == "news.html" && version >= 5) continue;
+                if (version >= NativeListTemplates.Version(page)) continue;
                 var template = files.SingleOrDefault(t => t.RelatedFileName == "longxin-" + page);
                 if (template == null) continue;
                 targets.Add(template);
@@ -295,7 +295,7 @@ namespace SSCMS.Cli.Jobs
                 if (added > 0) await console.WriteLineAsync($"站点 {id} 已补充 {added} 项原生字段配置。");
                 if (!site.Get<bool>("LongxinUnifiedDetails")) continue;
                 var version = site.Get<int>(versionKey);
-                if (version >= 6)
+                if (version >= 8)
                 {
                     await console.WriteLineAsync($"龙鑫站点 {id} 模板版本 {version}，跳过升级。");
                     continue;
@@ -311,9 +311,9 @@ namespace SSCMS.Cli.Jobs
                         await _create.ExecuteAsync(site.Id, CreateType.File, fileTemplateId: list.Id);
                 }
                 // 生成失败时保留原版本，下次启动再次生成，包括已写入新标签的模板。
-                site.Set(versionKey, 6);
+                site.Set(versionKey, 8);
                 await _db.SiteRepository.UpdateAsync(site);
-                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 6。");
+                await console.WriteSuccessAsync($"龙鑫站点 {id} 模板已升级至版本 8。");
             }
         }
 

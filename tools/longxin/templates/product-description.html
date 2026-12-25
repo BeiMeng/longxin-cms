@@ -1,0 +1,16 @@
+<stl:if type="ImageUrl"><stl:yes>
+  <figure><img loading="lazy" src="{Content.ImageUrl}" alt=""></figure>
+</stl:yes></stl:if>
+<h3><stl:content type="Title" isClearTags="true"></stl:content></h3>
+<stl:if type="SubTitle"><stl:yes><p>{Content.SubTitle}</p></stl:yes></stl:if>
+<stl:if type="LongxinRange">
+  <stl:yes>
+    <p>{Content.LongxinRange} <stl:if type="LongxinRange2"><stl:yes>· {Content.LongxinRange2}</stl:yes></stl:if></p>
+  </stl:yes>
+  <stl:no>
+    <stl:if type="LongxinRange2"><stl:yes><p>{Content.LongxinRange2}</p></stl:yes></stl:if>
+  </stl:no>
+</stl:if>
+<stl:if type="SubTitle"><stl:no>
+  <stl:if type="Summary"><stl:yes><p>{Content.Summary}</p></stl:yes></stl:if>
+</stl:no></stl:if>

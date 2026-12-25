@@ -31,6 +31,7 @@ tools/**
 tools/longxin/**
 !tools/longxin/NativeEditorFields.cs
 !tools/longxin/NativeListTemplates.cs
+!tools/longxin/NativeCatalog.cs
 !tools/longxin/templates/
 tools/longxin/templates/**
 !tools/longxin/templates/*.html

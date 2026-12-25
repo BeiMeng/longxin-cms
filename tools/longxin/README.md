@@ -31,7 +31,7 @@ GitHub 提交、现有站点迁移及 Dokploy 部署步骤见 [部署说明](../
 旧站先备份模板和数据库，停站后用新版 CLI 在运行目录执行
 `dotnet ../longxin-cli/SSCMS.Cli.dll longxin import --auto-upgrade`。
 标准入口自动升级，已手工修改的模板保持不变。升级后应直接维护原生文件模板。
-首页新闻推荐、公共菜单及其他页面的定制依赖仍在。
+首页推荐、产品总览和分类卡片由原生模板读取，公共菜单与发布联动仍依赖定制。
 
 验收前构建 Release 版 CLI 与 admin-check，使用本地原版运行目录及 Playwright Chromium，
 执行 `python tools/longxin/native_news_template_audit.py`。脚本对临时副本升级两次，

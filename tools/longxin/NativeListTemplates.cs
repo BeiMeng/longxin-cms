@@ -9,10 +9,23 @@ using SSCMS.Core.Utils;
 
 namespace Longxin.Migration
 {
-    public static class NativeListTemplates
+    public static partial class NativeListTemplates
     {
+        private static readonly string[] StaticPages =
+        {
+            "index.html", "3d-tube-laser-cutting-machine.html", "about-us.html", "contact.html",
+            "distributor.html", "faq.html", "industry-sheet-metal-laser.html",
+            "industry-tube-laser-furniture.html", "industry-tube-laser.html", "industry.html",
+            "oem-odm.html", "privacy-policy.html", "reference-6860776e5611.html", "samples.html",
+            "service.html", "terms-and-conditions.html"
+        };
+
         public static readonly string[] Pages =
-            { "news.html", "customer-cases.html", "download-center.html", "blog.html" };
+            new[] { "news.html", "customer-cases.html", "download-center.html", "blog.html", "product.html" }
+                .Concat(LongxinProductMenu.Categories.Select(c => c.Page)).Concat(StaticPages).ToArray();
+
+        public static int Version(string page) => StaticPages.Contains(page) ? 8 :
+            IsCatalog(page) ? 7 : page == "news.html" ? 5 : 6;
 
         public static string Legacy(string page) => $"<stl:longxin page=\"{page}\"></stl:longxin>";
         private const string Metalex = "business-news-d97976eeab6bcec6";
@@ -37,6 +50,14 @@ namespace Longxin.Migration
 
         public static string Build(string page, string shell, JObject slots)
         {
+            if (!shell.Contains("</head>") || shell.Contains("longxin-data"))
+                throw new InvalidOperationException($"请核对 {page} 的站点标识");
+            shell = shell.Replace("</head>",
+                """<script id="longxin-data" type="application/json">{"siteId":{Stl.SiteId}}</script></head>""");
+            if (IsCatalog(page)) return Catalog(shell, page, slots);
+            if (StaticPages.Contains(page))
+                return Recommendations(page == "index.html" ? HomeLinks(shell) : shell, slots);
+
             var matches = Regex.Matches(shell, @"@@BUSINESS:([\w-]+)@@");
             var kind = page switch
             {
@@ -47,8 +68,7 @@ namespace Longxin.Migration
                 _ => throw new ArgumentException("不支持的列表页", nameof(page))
             };
             var expected = kind is "news" or "download" ? 2 : 1;
-            if (matches.Count != expected || matches.Select(m => m.Value).Distinct().Count() != expected ||
-                !shell.Contains("</head>") || shell.Contains("longxin-data"))
+            if (matches.Count != expected || matches.Select(m => m.Value).Distinct().Count() != expected)
                 throw new InvalidOperationException($"请核对 {page} 列表区域和站点标识");
 
             JObject Group(int index)
@@ -69,7 +89,6 @@ namespace Longxin.Migration
                 return keys;
             }
 
-            shell = shell.Replace("</head>", """<script id="longxin-data" type="application/json">{"siteId":{Stl.SiteId}}</script></head>""");
             if (kind == "download")
             {
                 foreach (var i in new[] { 0, 1 })

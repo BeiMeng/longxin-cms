@@ -1,0 +1,16 @@
+<stl:contents channelIndex="lx-business-product">
+  <stl:if type="LongxinCategory" value="__CATEGORY__"><stl:yes>
+    <article id="lx-model-{Content.Id}" class="lx-card">
+      <stl:if type="Body">
+        <stl:yes><a href="longxin-{Content.Id}.html">__DESCRIPTION__</a></stl:yes>
+        <stl:no><a href="__PAGE__#lx-model-{Content.Id}">__DESCRIPTION__</a></stl:no>
+      </stl:if>
+      <div class="lx-actions">
+        <stl:if type="Body"><stl:yes>
+          <a href="longxin-{Content.Id}.html">View details</a>
+        </stl:yes></stl:if>
+        <a class="lx-quote" href="contact.html?product={Content.Id}#fluentform_3">Request a quote</a>
+      </div>
+    </article>
+  </stl:yes></stl:if>
+</stl:contents>
