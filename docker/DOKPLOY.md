@@ -137,6 +137,7 @@ DNS 指向服务器，外部 HTTPS 由 Dokploy/Traefik 提供。
 推送到 `main` 后，已启用自动部署的应用会构建新镜像。未启用时点击 Deploy。
 镜像将独立迁移工具发布到 `/opt/longxin-migrator`，无需安装插件。
 如有自定义启动命令，请同步替换旧版 `/opt/longxin-cli` 路径及参数。
+官方 `SSCMS.Cli` 已移除本项目的 `longxin import` 扩展，自定义脚本请直接调用以下迁移程序。
 镜像在启动 Web 前从 `/app` 执行以下命令，正常部署无需手工运行。
 
 ```sh

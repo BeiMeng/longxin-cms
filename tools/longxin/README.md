@@ -21,7 +21,8 @@ dotnet artifacts/longxin-migrator/Longxin.Migrator.dll --help
 ```
 
 站点操作在含 `wwwroot` 和站点配置的运行目录执行，读取 `sscms.json` 和环境变量。
-迁移工具使用项目内的 `SSCMS.Core`。旧 `SSCMS.Cli` 源码保留，日常流程不再构建该项目。
+迁移工具使用项目内的 `SSCMS.Core`。`SSCMS.Cli` 已[恢复到官方版本](../../docs/refactor/13-恢复官方命令行工具.md)，
+不再提供 `sscms longxin import`。使用上述独立工具执行站点迁移。
 清单导入仅接受 `build.py` 生成的版本 2 统一详情清单，需保留清单所指向的静态资源目录。
 跨机器恢复请使用解压后的模板包。导出时须用空目录或新路径，同名 ZIP 已存在时请换名。
 参见[迁移范围与验收](../../docs/refactor/10-独立迁移工具.md)。

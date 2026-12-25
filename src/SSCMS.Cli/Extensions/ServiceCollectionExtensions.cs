@@ -19,7 +19,6 @@ namespace SSCMS.Cli.Extensions
 
         public static void AddCliJobs(this IServiceCollection services)
         {
-            services.AddScoped<IJobService, LongxinImportJob>();
             services.AddScoped<IJobService, BuildJob>();
             services.AddScoped<IJobService, DataBackupJob>();
             services.AddScoped<IJobService, DataRestoreJob>();
