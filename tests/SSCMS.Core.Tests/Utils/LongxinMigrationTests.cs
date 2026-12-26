@@ -123,24 +123,16 @@ namespace SSCMS.Core.Tests.Utils
         }
 
         [Theory]
-        [InlineData("product")]
-        [InlineData("news")]
-        [InlineData("blog")]
-        [InlineData("case")]
-        public void OriginalDetailAddressesUseSameNativeTemplateAndStableSource(string kind)
+        [InlineData("")]
+        [InlineData("<link href='index.html' rel='canonical'>")]
+        [InlineData("<link rel=\"canonical\" href=\"index.html\"><link rel='canonical' href='duplicate'>")]
+        public void DetailCanonicalUsesCurrentContentIdAndPreservesBody(string links)
         {
-            var source = "business-" + kind + "-0123456789abcdef";
-            var html = LongxinContentMigration.BindDetailTemplate("<stl:content type=\"Body\"></stl:content>", source, kind);
-            Assert.Contains("channelIndex=\"lx-business-" + kind + "\"", html);
-            Assert.Contains("Source = '" + source + "'", html);
-            Assert.Contains("<stl:content type=\"Body\"></stl:content>", html);
-            Assert.DoesNotContain("contentId=", html);
-        }
-
-        [Fact]
-        public void DetailBindingRejectsUnexpectedSourceExpressions()
-        {
-            Assert.Throws<ArgumentException>(() => LongxinContentMigration.BindDetailTemplate("", "' OR 1=1", "news"));
+            var html = $"<head>{links}</head><body>index.html</body>";
+            var result = LongxinContentMigration.DetailCanonical(html);
+            Assert.Equal("<head><link rel=\"canonical\" href=\"longxin-{Content.Id}.html\"></head>" +
+                "<body>index.html</body>", result);
+            Assert.Equal(result, LongxinContentMigration.DetailCanonical(result));
         }
 
         private static Form Definition() => new Form {

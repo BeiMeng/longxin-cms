@@ -1,7 +1,5 @@
-"""在临时副本验证版本 11 动态菜单。可另选官方程序集和额外展示栏目做对照。"""
+"""在临时副本验证版本 12 原生展示栏目、菜单与旧网址清理。可另选官方程序集对照。"""
 import argparse
-import json
-import re
 import shutil
 import sqlite3
 import tempfile
@@ -17,67 +15,35 @@ from native_editor_audit import BUILD, migrate, OUT as EDITOR_OUT, wait_for_gene
 from native_news_check import ART, BASE, copy_runtime, server
 
 OUT = ART / 'native-menu-report'
-MENU = '<stl:include file="@/include/longxin-business/product-menu.html"></stl:include>'
 DETAIL = 'products-lx-f16.html'
 
 
-def configure(db, www, official):
-    # 不改五个业务栏目的内容。临时增加展示栏目以测量全静态联动的代价。
-    files = db.execute("select Id,RelatedFileName,CreatedFileFullName from siteserver_Template "
+RETIRED = [DETAIL, 'news-lonx-global-tour-metalex-2026.html',
+           'reduce-dross-inside-laser-cut-tubes.html',
+           'customer-case-oval-tube-laser-cutting-furniture-lx-k12max.html']
+
+
+def check_pages(db, www):
+    files = db.execute("select CreatedFileFullName from siteserver_Template "
                        "where SiteId=1 and TemplateType='FileTemplate'").fetchall()
-    assert len(files) == 24
-    linked = {}
-    fixed, aliases, lists = [], [], []
-    for template, source, page in files:
-        path = www / 'Template' / source
-        html = path.read_text(encoding='utf8')
-        if 'id="lx-source"' in html:
-            assert html.count(MENU) == 1
-            fixed.append(page)
-            continue
-        if MENU not in html:
-            assert 'Video unavailable' in html
-            continue
-        kinds = set(re.findall(r'<stl:contents channelIndex="lx-business-(\w+)"', html))
-        assert kinds, page
-        group = aliases if html.lstrip().startswith('<stl:contents') else lists
-        group.append(page)
-        if not official:
-            continue
-        db.execute("update siteserver_Template set TemplateType='ChannelTemplate', "
-                   "CreatedFileFullName='index.html' where Id=?", (template,))
-        row = db.execute(
-            "insert into siteserver_Channel (Guid,SiteId,ChannelName,ParentId,ParentsPath,"
-            "ParentsCount,ChildrenCount,IndexName,Taxis,FilePath,LinkType,ChannelTemplateId,"
-            "ContentTemplateId,ExtendValues) "
-            "select ?,SiteId,?,ParentId,ParentsPath,ParentsCount,0,?,?,?,'None',?,"
-            "ContentTemplateId,'{}' from siteserver_Channel where SiteId=1 and "
-            "IndexName='lx-business-product'",
-            (str(uuid.uuid4()), page, f'page-{template}', 50 + template, page, template))
-        for kind in kinds | {'product'}:
-            linked.setdefault(kind, []).append(row.lastrowid)
-    assert (len(fixed), len(lists), len(aliases)) == (12, 7, 4)
-    if not official:
-        assert db.execute('select count(*) from siteserver_Channel where SiteId=1').fetchone() == (6,)
-        return fixed, lists, aliases
-    db.execute('update siteserver_Channel set ChildrenCount=ChildrenCount+11 where Id=1')
-    for kind, ids in linked.items():
-        cid, raw = db.execute('select Id,ExtendValues from siteserver_Channel where SiteId=1 '
-                              'and IndexName=?', ('lx-business-' + kind,)).fetchone()
-        cfg = json.loads(raw)
-        existing = cfg.get('createChannelIdsIfContentChanged') or ''
-        cfg['createChannelIdsIfContentChanged'] = ','.join(filter(None, [existing, *map(str, ids)]))
-        db.execute('update siteserver_Channel set ExtendValues=? where Id=?', (json.dumps(cfg), cid))
-    db.commit()
-    print('展示栏目', lists, '旧地址', aliases, '固定页', len(fixed), flush=True)
-    return fixed, lists, aliases
+    fixed = [name.lstrip('@/') for name, in files if 'reference-' not in name]
+    lists = [name for name, in db.execute(
+        "select FilePath from siteserver_Channel where SiteId=1 and IndexName like 'lonx-display-%'")]
+    assert len(files) == 13 and len(fixed) == 12 and len(lists) == 7
+    for name in RETIRED:
+        assert not (www / 'include/longxin-business/pages' / name).exists()
+        assert not (www / 'include/longxin/pages' / name).exists()
+        assert not (www / name).exists() and not (www / 'Template' / ('longxin-' + name)).exists()
+    assert not any(b'<!--longxin-metalex-alias-->' in p.read_bytes()
+                   for p in www.glob('longxin-*.html'))
+    return fixed, lists
 
 
 def main():
     if not __debug__:
         raise RuntimeError('请启用断言')
     parser = argparse.ArgumentParser()
-    parser.add_argument('--official', action='store_true', help='在官方对照程序集模拟额外展示栏目')
+    parser.add_argument('--official', action='store_true', help='在官方对照程序集验证原生发布')
     official = parser.parse_args().official
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ART, prefix='p43-') as tmp:
@@ -96,7 +62,7 @@ def main():
             # 官方对照版不提供本项目的私有表单限制，启动前清空临时库内的询盘。
             db.execute('delete from siteserver_FormData')
             db.commit()
-            pages = configure(db, www, official)
+            pages = check_pages(db, www)
             with server(runtime, BUILD, 'official' if official else 'current', OUT) as api:
                 product, = db.execute("select Id from siteserver_Channel where SiteId=1 "
                                       "and IndexName='lx-business-product'").fetchone()
@@ -105,7 +71,7 @@ def main():
                     token = api(editor + '0')['csrfToken']
                     assert api('cms/create/createPage/all', dict(siteId=1), token)['value']
                     wait_for_generation(api)
-                verify(api, db, www, pages, editor, product, official)
+                verify(api, db, www, pages, editor, product)
             assert db.execute('pragma integrity_check').fetchone() == ('ok',)
 
 
@@ -126,9 +92,11 @@ def visit(page, path, rows):
     assert page.locator('header .alpha-mega__tab').count() == 10
 
 
-def editor_update(api, editor, item, title, checked, body):
+def editor_update(api, editor, item, title, checked, body, category=None):
     data = api(editor + str(item))
     content = data['content']
+    if category:
+        content['longxinCategory'] = category
     content.update(title=title, checked=checked, body=body,
                    checkedLevel=data['site']['checkContentLevel'] if checked else -1)
     result = api('cms/editor/actions/update', dict(
@@ -138,28 +106,20 @@ def editor_update(api, editor, item, title, checked, body):
     wait_for_generation(api)
 
 
-def verify(api, db, www, pages, editor, product, official):
-    fixed, lists, aliases = pages
+def verify(api, db, www, pages, editor, product):
+    fixed, lists = pages
     table, = db.execute('select TableName from siteserver_Site where Id=1').fetchone()
     assert table.isidentifier()
-    source = re.search(r"Source = '([^']+)'", (
-        www / 'Template' / ('longxin-' + DETAIL)).read_text(encoding='utf8'))[1]
+    source = 'business-product-56a006b2a588ee04'
     item, = db.execute(f'select Id from "{table}" where ChannelId=? and Source=?',
                        (product, source)).fetchone()
     other = next(p for p in www.glob('longxin-*.html') if p.name != f'longxin-{item}.html'
                  and 'lx-source' in p.read_text(encoding='utf8'))
-    # 历史跳转文件不属于现有内容，官方生成器不维护它。
-    redirects = {p: p.read_bytes() for p in www.glob('longxin-*.html')
-                 if b'<!--longxin-metalex-alias-->' in p.read_bytes()}
 
     def history():
         return {p.name: p.stat().st_mtime_ns for p in www.glob('longxin-*.html')
-                if p.name != f'longxin-{item}.html' and p not in redirects}
+                if p.name != f'longxin-{item}.html'}
 
-    ids = [db.execute("select Id from siteserver_Template where SiteId=1 "
-                      "and TemplateType='FileTemplate' and RelatedFileName=?",
-                      ('longxin-' + name,)).fetchone()[0]
-           for name in lists + aliases] if not official else []
     stable = history()
     assert stable
     print('跟踪其余详情文件', len(stable), flush=True)
@@ -176,7 +136,7 @@ def verify(api, db, www, pages, editor, product, official):
                    if r.request.url.startswith(BASE + '/') else r.abort())
         rows = menu(www)
         assert len(rows) == 88
-        for name in fixed + lists + aliases + [other.name]:
+        for name in fixed + lists + [other.name]:
             visit(page, name, rows)
         assert requests == ['POST'] * (len(fixed) + 1), len(requests)
         assert not errors, errors
@@ -185,18 +145,21 @@ def verify(api, db, www, pages, editor, product, official):
         contact = f'contact.html?product={item}#fluentform_3'
         original = api(editor + str(item))['content']['body']
         assert original
+        sheet = 'sheet-metal-laser-cutting-machine.html'
+        for category, present, absent in [('sheet', sheet, TUBE), ('tube', TUBE, sheet)]:
+            editor_update(api, editor, item, marker, True, '', category)
+            for path in (present, absent):
+                doc = BeautifulSoup((www / path).read_bytes(), 'html.parser')
+                assert len(doc.select(f'main #lx-model-{item}')) == int(path == present)
+            assert [url for key, _, url in menu(www) if key == str(item)] == [
+                f'{present}#lx-model-{item}'] * 2
+        print('产品双向换分类通过', flush=True)
         for step in ('edit', 'empty', 'offline', 'again'):
             title = marker + step
             checked = step != 'offline'
             body = '' if step == 'empty' else original
             editor_update(api, editor, item, title, checked, body)
-            if ids:
-                # 官版只自动生成绑定的栏目。运营人员在后台另行生成独立文件模板。
-                token = api(editor + '0')['csrfToken']
-                assert api('cms/create/createFile', dict(siteId=1, templateIds=ids), token)['value']
-                wait_for_generation(api)
             assert history() == stable
-            assert all(p.read_bytes() == old for p, old in redirects.items())
             rows = menu(www)
             assert len(rows) == (88 if checked else 86)
             assert [t for key, t, _ in rows if key == str(item)] == ([title]*2 if checked else [])
@@ -217,13 +180,13 @@ def verify(api, db, www, pages, editor, product, official):
             else:
                 assert card is None
             assert (www / f'longxin-{item}.html').exists() == checked
-            response = page.goto(BASE + '/' + DETAIL, wait_until='networkidle')
             if checked and body:
+                name = f'longxin-{item}.html'
+                response = page.goto(BASE + '/' + name, wait_until='networkidle')
                 assert response.status == 200 and title in page.locator('main h1').inner_text()
-            else:
-                assert marker not in page.content()
-                print(step, '旧网址响应', response.status, '正文长度',
-                      len(page.locator('body').inner_text()), flush=True)
+                assert page.locator('link[rel=canonical]').get_attribute('href') == name
+            for old in RETIRED:
+                assert page.request.get(BASE + '/' + old).status == 404, old
             print(step, '通过', flush=True)
         assert not errors, errors
         page.route('**/api/stl/actions/dynamic*', lambda r: r.abort())

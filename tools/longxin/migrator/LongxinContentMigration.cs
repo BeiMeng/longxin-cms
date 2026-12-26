@@ -96,17 +96,18 @@ namespace Longxin.Migration
             doc.DocumentNode.SelectSingleNode("//title").InnerHtml = "{Content.Title} | LONX Laser";
             var data = HtmlNode.CreateNode("<script id=\"longxin-data\" type=\"application/json\">{\"siteId\":{Stl.SiteId}}</script>");
             doc.DocumentNode.SelectSingleNode("//head").AppendChild(data);
-            return doc.DocumentNode.OuterHtml;
+            return DetailCanonical(doc.DocumentNode.OuterHtml);
         }
 
-        public static string BindDetailTemplate(string template, string source, string kind)
+        public static string DetailCanonical(string html)
         {
-            if (!Regex.IsMatch(source ?? "", @"^business-(product|news|blog|case)-[a-f0-9]{16}$") ||
-                !new[] { "product", "news", "blog", "case" }.Contains(kind))
-                throw new ArgumentException("旧详情必须绑定已知的业务来源和类型");
-            // 使用原生内容列表定位记录，避免模板硬编码数据库 ID，恢复模板后仍可定位。
-            return "<stl:contents channelIndex=\"lx-business-" + kind + "\" totalNum=\"1\" where=\"Source = '" +
-                source + "' AND Body <> ''\">" + template + "</stl:contents>";
+            const string canonical = """<link rel="canonical" href="longxin-{Content.Id}.html">""";
+            var end = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+            if (end < 0) throw new InvalidOperationException("详情模板缺少 head 结束标签");
+            var head = Regex.Replace(html[..end],
+                """<link\b(?=[^>]*\srel\s*=\s*["']canonical["'])[^>]*>""", "",
+                RegexOptions.IgnoreCase);
+            return head + canonical + html[end..];
         }
     }
 }

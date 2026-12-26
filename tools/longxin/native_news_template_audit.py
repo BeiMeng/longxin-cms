@@ -176,6 +176,8 @@ def main():
         templates = [www / 'Template' / f'longxin-{page}.html'
                      for page in ('news', 'blog', 'download-center', 'customer-cases')]
         all_templates = list((www / 'Template').glob('longxin-*.html'))
+        retired = [p for p in all_templates if p.read_text(encoding='utf8').lstrip().startswith('<stl:contents')]
+        all_templates = [p for p in all_templates if p not in retired]
         catalog = catalog_snapshot(www, all_templates)
         files = all_templates + [www / 'Template/Content/longxin-detail.html']
         original = {t: t.read_bytes() for t in files}
@@ -198,7 +200,8 @@ def main():
                 if not attempt:
                     first = current
                     changed = sum(current[t] != original[t] for t in files)
-                assert current == first and revisions() == before + changed
+                assert current == first and revisions() == before + changed + len(retired)
+                assert all(not p.exists() for p in retired)
                 for template in files:
                     text = template.read_text(encoding='utf8')
                     if template.name != 'longxin-reference-6860776e5611.html':

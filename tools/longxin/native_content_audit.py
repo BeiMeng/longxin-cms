@@ -73,7 +73,7 @@ def audit(runtime=RUNTIME, base=BASE, output=OUTPUT):
             if base != BASE:
                 page = context.new_page()
                 page.goto(base + '/ss-admin/cms/contents?siteId=1')
-                page.wait_for_function('window.$vue && $vue.root && $vue.root[0].children.length === 5')
+                page.wait_for_function('window.$vue && $vue.root && $vue.root[0].children.length === 12')
                 for label, kind, count in [('产品', 'product', 44), ('新闻', 'news', 12),
                                            ('博客', 'blog', 90), ('客户案例', 'case', 12),
                                            ('下载资料', 'download', 5)]:

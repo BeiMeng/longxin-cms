@@ -1,7 +1,6 @@
-"""对照官方与项目运行程序集，验证版本 11 的五类栏目配置。"""
+"""对照官方与项目运行程序集，验证版本 12 的五类栏目配置。"""
 import argparse
 import json
-import re
 import shutil
 import sqlite3
 import subprocess
@@ -33,7 +32,7 @@ def verify(runtime, build, output):
         raise ValueError('只允许操作本次核对创建的临时站点和官方构建目录')
     www = runtime / 'wwwroot'
     templates = sorted((www / 'Template').glob('longxin-*.html'))
-    assert len(templates) == 30
+    assert len(templates) == 26
     pages = [p.name[8:] for p in templates]
     baseline = catalog_snapshot(www, templates)
     news, others = snapshot(www), other_lists(www)
@@ -142,15 +141,12 @@ def publish(api, db, table, channels, www, editor):
             results[kind][step] = row
         print(kind, results[kind], flush=True)
 
-    source = re.search(r"Source = '([^']+)'", (
-        www / 'Template' / ('longxin-' + DETAIL)).read_text(encoding='utf8'))[1]
+    marker = 'F16-' + uuid.uuid4().hex
+    source = 'business-product-56a006b2a588ee04'
     item, = db.execute(f'select Id from "{table}" where ChannelId=? and Source=?',
                        (channels['product'], source)).fetchone()
     detail = www / f'longxin-{item}.html'
     alias = www / DETAIL
-    ids = [db.execute("select Id from siteserver_Template where SiteId=1 "
-                      "and TemplateType='FileTemplate' and RelatedFileName=?",
-                      ('longxin-' + name,)).fetchone()[0] for name in (DETAIL, PAGES['product'])]
     tube = www / PAGES['product']
     for step in ('edit', 'empty', 'offline'):
         title = marker + step
@@ -161,14 +157,8 @@ def publish(api, db, table, channels, www, editor):
         row = results[step]
         row['tubeCurrent'] = title in tube.read_text(encoding='utf8')
         row['aliasHasOldTitle'] = alias.exists() and marker + 'edit' in alias.read_text(encoding='utf8')
-        if step in ('edit', 'offline'):
-            token = api(editor + '0')['csrfToken']
-            assert api('cms/create/createFile', dict(siteId=1, templateIds=ids), token)['value']
-            wait_for_generation(api)
-            row['manualAliasExists'] = alias.exists()
-            row['manualAliasCurrent'] = alias.exists() and title in alias.read_text(encoding='utf8')
-            row['manualAliasBytes'] = alias.stat().st_size if alias.exists() else 0
-            row['manualTubeCurrent'] = title in tube.read_text(encoding='utf8')
+        assert not alias.exists()
+        assert (marker in tube.read_text(encoding='utf8')) == (step != 'offline')
         print(step, row, flush=True)
     return results
 
@@ -180,9 +170,6 @@ def compare():
         result['generated'] = result.pop('details')['after']
         result.pop('emptyBodyExtras')
         result.pop('phase', None)
-        for step in ('edit', 'offline'):
-            row = result['publish'][step]
-            row['manualAliasEmpty'] = row.pop('manualAliasBytes') == 0
         return result
 
     official, current = load(OUT), load(CURRENT)

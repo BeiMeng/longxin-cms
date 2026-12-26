@@ -18,6 +18,7 @@ from urllib.request import ProxyHandler, build_opener
 from bs4 import BeautifulSoup
 
 from native_editor_audit import verify_bindings
+from native_menu_audit import check_pages
 from native_news_check import ART, CMS
 from native_news_template_audit import catalog_snapshot, other_lists, snapshot
 
@@ -66,6 +67,7 @@ def inspect_site(path):
         channels = {key[12:]: cid for key, cid in db.execute(
             "select IndexName,Id from siteserver_Channel where SiteId=1 and IndexName like 'lx-business-%'")}
         verify_bindings(db, channels)
+        check_pages(db, path / "wwwroot")
         table, = db.execute('select TableName from siteserver_Site where Id=1').fetchone()
         assert table.isidentifier()
         counts = {kind: db.execute(f'select count(*) from "{table}" where ChannelId=? and Checked=1',
@@ -78,10 +80,11 @@ def inspect_site(path):
     www = path / 'wwwroot'
     for item, source, title in details:
         doc = BeautifulSoup((www / f'longxin-{item}.html').read_text(encoding='utf8'), 'html.parser')
+        assert [x['href'] for x in doc.select('link[rel=canonical]')] == [f'longxin-{item}.html']
         heading = doc.select_one('main h1')
         assert heading and heading.get_text(' ', strip=True).split() == title.split(), source
     templates = sorted((www / 'Template').glob('longxin-*.html'))
-    assert len(templates) == 30
+    assert len(templates) == 26
     for template in templates + [www / 'Template/Content/longxin-detail.html']:
         assert '<stl:longxin' not in template.read_text(encoding='utf8').lower()
     catalog = catalog_snapshot(www, templates)

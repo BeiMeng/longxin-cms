@@ -111,14 +111,14 @@ def main():
         try:
             ready(cid)
             paths = sorted((www / 'Template').glob('longxin-*.html'))
-            assert len(paths) == 30
+            assert len(paths) == 26
             pages = [p.name[8:] for p in paths] + details
             stamps = [(www / name).stat().st_mtime_ns for name in pages]
             print('容器首次启动完成', flush=True)
             docker('restart', cid)
             base = ready(cid)
             assert stamps == [(www / name).stat().st_mtime_ns for name in pages]
-            print('容器重启后 34 个文件时间戳一致', flush=True)
+            print(f'容器重启后 {len(pages)} 个文件时间戳一致', flush=True)
             results = browse(base, pages)
         finally:
             docker('rm', '-f', cid)
@@ -126,7 +126,7 @@ def main():
             assert db.execute('pragma integrity_check').fetchone() == ('ok',)
             state, = db.execute('select ExtendValues from siteserver_Site where Id=1').fetchone()
             version = {k.lower(): v for k, v in json.loads(state).items()}['longxintemplateversion']
-            assert int(version) == 11
+            assert int(version) == 12
         report.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf8')
         assert all(row['ok'] for row in results), '请检查容器页面报告'
 

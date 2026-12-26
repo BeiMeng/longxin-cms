@@ -60,9 +60,15 @@ def verify_bindings(db, channels):
     ids = dict(channels, home=1)
     rows = db.execute("select Id,TemplateType,RelatedFileName,CreatedFileFullName,DefaultTemplate "
                       "from siteserver_Template where SiteId=1 order by Id").fetchall()
-    assert sum(t[1] == 'FileTemplate' for t in rows) == 24
+    assert sum(t[1] == 'FileTemplate' for t in rows) == 13
     home, = [t for t in rows if t[1] == 'IndexPageTemplate' and t[4]]
     assert home[2:4] == ('Template/longxin-index.html', '@/index.html')
+    displays = dict(db.execute("select c.Id,c.FilePath from siteserver_Channel c "
+                               "join siteserver_Template t on c.ChannelTemplateId=t.Id "
+                               "where c.SiteId=1 and c.IndexName like 'lonx-display-%' "
+                               "and t.TemplateType='ChannelTemplate' and t.RelatedFileName='longxin-'||c.FilePath"))
+    assert len(displays) == len(set(displays.values())) == 7
+    assert PAGES['product'] in displays.values()
     settings = {}
     for kind, page in LISTS.items():
         path, template, raw = db.execute(
@@ -73,7 +79,10 @@ def verify_bindings(db, channels):
         cfg = json.loads(raw)
         assert cfg['isCreateChannelIfContentChanged']
         linked = cfg.get('createChannelIdsIfContentChanged') or ''
-        assert set(filter(None, linked.split(','))) == {str(ids[k]) for k in LINKS[kind]}
+        targets = set(map(int, filter(None, linked.split(','))))
+        assert targets - displays.keys() == {ids[k] for k in LINKS[kind]}
+        if kind == 'product':
+            assert displays.keys() <= targets
         settings[kind] = (path, template, linked)
     return rows, settings
 
@@ -99,6 +108,8 @@ def exercise(api, db, table, channel, kind, www, rapid):
             content['longxinCategory'] = 'tube' if kind == 'product' else 'catalog'
         action = 'update' if item else 'insert'
         linked = [www / ('index.html' if k == 'home' else LISTS[k]) for k in [kind, *LINKS[kind]]]
+        if kind == 'product':
+            linked.append(www / PAGES['product'])
         previous = {p: p.stat().st_mtime_ns for p in linked}
         result = api('cms/editor/actions/' + action, {
             'siteId': 1, 'channelId': channel, 'contentId': item, 'content': content,
@@ -142,6 +153,10 @@ def exercise(api, db, table, channel, kind, www, rapid):
                 if kind == 'product':
                     text = target.read_text(encoding='utf8')
                     assert (marker in text) == checked and (not checked or title in text), target
+        if kind == 'product' and not rapid:
+            tube = BeautifulSoup((www / PAGES[kind]).read_bytes(), 'html.parser')
+            card = tube.select_one(f'main #lx-model-{item}')
+            assert (card is not None) == checked and (not checked or title in card.get_text())
         print(kind, step, '通过', flush=True)
 
 

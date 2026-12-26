@@ -15,7 +15,6 @@ internal sealed partial class SiteMigration
     private readonly ICacheManager _cache;
     private readonly Options _options;
     private int _siteId;
-    private bool _autoUpgrade => _options.Action == "--auto-upgrade";
     private bool _update => _options.Update;
     private string _package => _options.Package;
     private string _templateDirectory => _options.Input;

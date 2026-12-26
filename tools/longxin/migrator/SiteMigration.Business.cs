@@ -118,7 +118,6 @@ namespace Longxin.Migration
                     await _db.TableStyleRepository.InsertAsync(new List<int> { channel.Id }, style);
                 }
             }
-            var kindsByChannel = channels.ToDictionary(pair => pair.Value.Id, pair => pair.Key);
             var byKey = oldRecords.Where(x => !string.IsNullOrEmpty(x.Source)).GroupBy(x => x.Source).ToDictionary(x => x.Key, x => x.First());
             var keep = new HashSet<int>(); var order = manifest["records"].Count();
             foreach (var item in manifest["records"])
@@ -195,7 +194,11 @@ namespace Longxin.Migration
             var oldIds = oldChannels.Where(x => x.Id != site.Id && x.IndexName?.StartsWith("lx-") == true && !channels.Values.Any(y => y.Id == x.Id)).Select(x => x.Id).ToList();
             if (oldIds.Count > 0) await new Repository<Channel>(_db.ChannelRepository.Database).DeleteAsync(Q.WhereIn(nameof(Channel.Id), oldIds));
             var home = await _db.ChannelRepository.GetAsync(site.Id);
-            home.ChannelName = "网站内容"; home.ChildrenCount = 5; home.IsAllContents = false; home.Taxis = 1;
+            home.ChannelName = "网站内容";
+            home.ChildrenCount = channels.Count + oldChannels.Count(x =>
+                x.ParentId == site.Id && x.IndexName?.StartsWith("lx-") != true);
+            home.IsAllContents = false;
+            home.Taxis = 1;
             await _db.ChannelRepository.UpdateAsync(home);
             site.Set("LongxinManaged", true); site.Set("LongxinBusinessOnly", true);
             if (unifiedDetails) site.Set("LongxinUnifiedDetails", true);
@@ -233,6 +236,8 @@ namespace Longxin.Migration
             foreach (var page in manifest["pages"])
             {
                 var file = (string)page["file"]; var name = "LONX · " + file;
+                // 四个旧详情只作为导入源，不再生成独立文件模板。
+                if (!NativeListTemplates.Pages.Contains(file)) continue;
                 var template = await _db.TemplateRepository.GetTemplateByTemplateNameAsync(
                     site.Id, TemplateType.FileTemplate, name);
                 if (template == null && unifiedDetails && NativePublishing.IsManaged(file))
@@ -240,19 +245,10 @@ namespace Longxin.Migration
                         site.Id, NativePublishing.TargetType(file), name);
                 template ??= new Template { SiteId = site.Id, TemplateType = TemplateType.FileTemplate, TemplateName = name, RelatedFileName = "longxin-" + file, CreatedFileFullName = file, CreatedFileExtName = ".html" };
                 if (template.Id == 0) template.Id = await _db.TemplateRepository.InsertAsync(template);
-                if (NativeListTemplates.Pages.Contains(file))
-                {
-                    var current = await _paths.GetTemplateContentAsync(site, template);
-                    if (string.IsNullOrWhiteSpace(current) || current.Trim() == NativeListTemplates.Legacy(file) || _update)
-                        await _paths.WriteContentToTemplateFileAsync(site, template,
-                            NativeListTemplates.Layout(await NativeListTemplates.LoadAsync(root, file), file), 0);
-                    continue;
-                }
-                var detailKey = NativeListTemplates.DetailSource(manifest, file);
-                var record = byKey[detailKey];
-                var html = LongxinContentMigration.BindDetailTemplate(
-                    detailHtml, detailKey, kindsByChannel[record.ChannelId]);
-                await _paths.WriteContentToTemplateFileAsync(site, template, html, 0);
+                var current = await _paths.GetTemplateContentAsync(site, template);
+                if (string.IsNullOrWhiteSpace(current) || current.Trim() == NativeListTemplates.Legacy(file) || _update)
+                    await _paths.WriteContentToTemplateFileAsync(site, template,
+                        NativeListTemplates.Layout(await NativeListTemplates.LoadAsync(root, file), file), 0);
             }
             _cache.Clear();
             await GenerateBusinessAsync(site, unifiedDetails);
@@ -280,6 +276,7 @@ namespace Longxin.Migration
                     html = await NativeListTemplates.LoadAsync(root, page);
                 if (html.Contains("longxin-detail-article"))
                     html = LongxinContentMigration.UpgradeDetailImage(html);
+                if (template == detail) html = LongxinContentMigration.DetailCanonical(html);
                 html = NativeListTemplates.Layout(html, page);
                 html = NativeListTemplates.DynamicMenu(html, page);
                 if (current != html) changes.Add((template, current, html));
@@ -307,7 +304,79 @@ namespace Longxin.Migration
             _cache.Clear();
         }
 
-        private const int TemplateVersion = 11;
+        private static readonly Dictionary<string, string> RetiredPages = new()
+        {
+            ["products-lx-f16.html"] = "business-product-56a006b2a588ee04",
+            [LongxinPublishing.MetalexPage] = "business-news-d97976eeab6bcec6",
+            ["reduce-dross-inside-laser-cut-tubes.html"] = "business-blog-7e103aca893aebee",
+            ["customer-case-oval-tube-laser-cutting-furniture-lx-k12max.html"] =
+                "business-case-7a225eee6bb9b936"
+        };
+
+        private async Task RetireAliasesAsync(Site site)
+        {
+            var root = await _paths.GetSitePathAsync(site);
+            var files = await _db.TemplateRepository.GetTemplatesByTypeAsync(site.Id, TemplateType.FileTemplate);
+            var channels = await _db.ChannelRepository.GetChannelsAsync(site.Id);
+            var removed = new List<(Template Template, string Html, string Path)>();
+            foreach (var (page, source) in RetiredPages)
+            {
+                var path = Path.Combine(root, page);
+                var template = files.SingleOrDefault(t => t.RelatedFileName == "longxin-" + page ||
+                    t.CreatedFileFullName?.TrimStart('@', '~', '/') == page);
+                if (template == null && !File.Exists(path)) continue;
+                var html = template == null ? null : await _paths.GetTemplateContentAsync(site, template);
+                if (template == null || template.TemplateName != "LONX · " + page ||
+                    template.RelatedFileName != "longxin-" + page ||
+                    template.CreatedFileFullName?.TrimStart('@', '~', '/') != page ||
+                    channels.Any(c => c.FilePath?.TrimStart('@', '~', '/') == page) ||
+                    LongxinPublishing.BoundSource(html ?? "") != source)
+                    throw new InvalidDataException($"旧详情绑定不符合预期，保留文件并停止升级：{page}");
+                if (File.Exists(path))
+                {
+                    var output = await File.ReadAllTextAsync(path);
+                    if (!string.IsNullOrWhiteSpace(output) && !output.Contains("longxin-detail-article"))
+                        throw new InvalidDataException($"请先核对自定义旧详情文件：{page}");
+                }
+                removed.Add((template, html, path));
+            }
+            foreach (var (template, html, path) in removed)
+            {
+                await _db.TemplateLogRepository.InsertAsync(new TemplateLog
+                {
+                    SiteId = site.Id, TemplateId = template.Id,
+                    TemplateContent = html, ContentLength = html.Length
+                });
+                File.Delete(path);
+                await _db.TemplateRepository.DeleteAsync(_paths, site, template.Id);
+            }
+
+            // 只清理带有原始来源占位符的工作副本，保留静态源站与导入清单。
+            foreach (var (page, source) in RetiredPages)
+            {
+                var shell = Path.Combine(root, "include", "longxin-business", "pages", page);
+                if (File.Exists(shell) && (await File.ReadAllTextAsync(shell)).Contains($"@@BODY:{source}@@"))
+                    File.Delete(shell);
+
+                var legacy = Path.Combine(root, "include", "longxin", "pages", page);
+                if (!File.Exists(legacy)) continue;
+                var text = await File.ReadAllTextAsync(legacy);
+                if (text.Contains("@@LX:") && text.Contains("@@INCLUDE:header-"))
+                    File.Delete(legacy);
+            }
+
+            // 跨站恢复会重排编号，只按专用标记清除历史跳转文件。
+            foreach (var path in Directory.EnumerateFiles(root, "longxin-*.html"))
+            {
+                using var reader = File.OpenText(path);
+                var firstLine = await reader.ReadLineAsync();
+                reader.Close();
+                if (firstLine?.StartsWith("<!doctype html><!--longxin-metalex-alias-->") == true)
+                    File.Delete(path);
+            }
+        }
+
+        private const int TemplateVersion = 12;
         private const string VersionKey = "LongxinTemplateVersion";
 
         private static async Task CheckTemplatesAsync(string root)
@@ -326,9 +395,8 @@ namespace Longxin.Migration
             if (unifiedDetails)
             {
                 await UpgradeTemplatesAsync(site);
-                // 从版本 10 升级只更新菜单，保留后台调整过的栏目联动设置。
-                if (restoring || site.Get<int>(VersionKey) < 10 || !_autoUpgrade)
-                    await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
+                await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
+                await RetireAliasesAsync(site);
                 _cache.Clear();
             }
             await CheckTemplatesAsync(await _paths.GetSitePathAsync(site));

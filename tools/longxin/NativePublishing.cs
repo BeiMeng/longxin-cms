@@ -22,7 +22,25 @@ namespace Longxin.Migration
             ["download"] = "download-center.html"
         };
 
-        public static bool IsManaged(string page) => page == Home || Lists.ContainsValue(page);
+        // 展示栏目只绑定模板，产品仍由原产品栏目统一维护。
+        private static readonly Dictionary<string, string> Displays = new()
+        {
+            ["tube"] = "管材", ["sheet"] = "板材", ["profile"] = "型材",
+            ["combined"] = "板管一体", ["welding"] = "手持焊接",
+            ["3d"] = "3D 管材", ["about"] = "关于我们"
+        };
+
+        private static readonly Dictionary<string, string> DisplayPages =
+            LongxinProductMenu.Categories.ToDictionary(c => c.Key, c => c.Page);
+
+        static NativePublishing()
+        {
+            DisplayPages.Add("3d", "3d-tube-laser-cutting-machine.html");
+            DisplayPages.Add("about", "about-us.html");
+        }
+
+        public static bool IsManaged(string page) =>
+            page == Home || Lists.ContainsValue(page) || DisplayPages.ContainsValue(page);
 
         public static TemplateType TargetType(string page) => page == Home
             ? TemplateType.IndexPageTemplate : TemplateType.ChannelTemplate;
@@ -57,7 +75,7 @@ namespace Longxin.Migration
             var ids = channels.ToDictionary(x => x.Key, x => x.Value.Id);
             var bindings = new Dictionary<string, Template>();
             // 先检查六个入口，避免覆盖其他栏目或文件页的输出。
-            foreach (var page in Lists.Values.Prepend(Home))
+            foreach (var page in Lists.Values.Concat(DisplayPages.Values).Prepend(Home))
             {
                 var t = templates.SingleOrDefault(x => x.TemplateName == "LONX · " + page);
                 var source = "longxin-" + page;
@@ -88,6 +106,17 @@ namespace Longxin.Migration
                     throw new InvalidDataException($"请核对栏目模板和生成路径 {c.IndexName}");
             }
 
+            foreach (var (key, page) in DisplayPages)
+            {
+                var c = all.SingleOrDefault(x => x.IndexName == "lonx-display-" + key);
+                if (all.Any(x => Output(x.FilePath) == page && x.Id != c?.Id) ||
+                    (c != null && (c.ParentId != site.Id ||
+                     (!string.IsNullOrEmpty(c.FilePath) && Output(c.FilePath) != page) ||
+                     (c.ChannelTemplateId > 0 && c.ChannelTemplateId != defaultList.Id &&
+                      c.ChannelTemplateId != bindings[page].Id))))
+                    throw new InvalidDataException($"请核对展示栏目或重复输出路径 {page}");
+            }
+
             // 沿用模板 ID、修订历史和磁盘文件。首页模板的路径相对于站点根目录。
             if (home.TemplateType == TemplateType.FileTemplate)
             {
@@ -97,6 +126,39 @@ namespace Longxin.Migration
                 await repo.UpdateAsync(home);
             }
             if (!home.DefaultTemplate) await repo.SetDefaultAsync(home.Id);
+
+            var linkedDisplays = new Dictionary<string, List<int>>();
+            foreach (var (key, page) in DisplayPages)
+            {
+                var index = "lonx-display-" + key;
+                var c = all.SingleOrDefault(x => x.IndexName == index);
+                var template = bindings[page];
+                if (template.TemplateType == TemplateType.FileTemplate)
+                {
+                    template.TemplateType = TemplateType.ChannelTemplate;
+                    template.CreatedFileFullName = Home;
+                    await repo.UpdateAsync(template);
+                }
+                if (c == null)
+                {
+                    var id = await db.ChannelRepository.InsertAsync(site.Id, site.Id,
+                        "展示 · " + Displays[key], index, "", template.Id, 0);
+                    c = await db.ChannelRepository.GetAsync(id);
+                }
+                c.ChannelTemplateId = template.Id;
+                c.FilePath = page;
+                await db.ChannelRepository.UpdateAsync(c);
+
+                var html = await paths.GetTemplateContentAsync(site, template);
+                foreach (var kind in Lists.Keys)
+                {
+                    if (kind != "product" && !html.Contains($"channelIndex=\"lx-business-{kind}\""))
+                        continue;
+                    if (!linkedDisplays.TryGetValue(kind, out var targets))
+                        linkedDisplays[kind] = targets = new List<int>();
+                    targets.Add(c.Id);
+                }
+            }
 
             foreach (var (kind, page) in Lists)
             {
@@ -114,6 +176,10 @@ namespace Longxin.Migration
                 // 导入包记录的是源站栏目 ID，恢复时只使用新站实际 ID。
                 c.CreateChannelIdsIfContentChanged = Targets(kind, site.Id, ids,
                     restoring ? null : c.CreateChannelIdsIfContentChanged);
+                if (linkedDisplays.TryGetValue(kind, out var displays))
+                    c.CreateChannelIdsIfContentChanged = ListUtils.ToString(
+                        ListUtils.GetIntList(c.CreateChannelIdsIfContentChanged)
+                            .Concat(displays).Distinct().ToList());
                 await db.ChannelRepository.UpdateAsync(c);
             }
         }
