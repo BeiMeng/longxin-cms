@@ -1,4 +1,4 @@
-"""在临时副本验证版本 12 原生展示栏目、菜单与旧网址清理。可另选官方程序集对照。"""
+"""在临时副本验证版本 13 发布插件、菜单与旧网址清理。可另选官方程序集对照。"""
 import argparse
 import shutil
 import sqlite3
@@ -26,10 +26,15 @@ RETIRED = [DETAIL, 'news-lonx-global-tour-metalex-2026.html',
 def check_pages(db, www):
     files = db.execute("select CreatedFileFullName from siteserver_Template "
                        "where SiteId=1 and TemplateType='FileTemplate'").fetchall()
-    fixed = [name.lstrip('@/') for name, in files if 'reference-' not in name]
-    lists = [name for name, in db.execute(
-        "select FilePath from siteserver_Channel where SiteId=1 and IndexName like 'lonx-display-%'")]
-    assert len(files) == 13 and len(fixed) == 12 and len(lists) == 7
+    fixed, lists = [], []
+    for name, in files:
+        name = name.lstrip('@/')
+        if 'reference-' in name:
+            continue
+        html = (www / 'Template' / ('longxin-' + name)).read_text(encoding='utf8')
+        (fixed if 'id="lx-source"' in html else lists).append(name)
+    assert len(files) == 20 and len(fixed) == 12 and len(lists) == 7
+    assert db.execute("select count(*) from siteserver_Channel where SiteId=1").fetchone() == (6,)
     for name in RETIRED:
         assert not (www / 'include/longxin-business/pages' / name).exists()
         assert not (www / 'include/longxin/pages' / name).exists()

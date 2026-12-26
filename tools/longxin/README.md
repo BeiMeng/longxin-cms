@@ -52,14 +52,30 @@ dotnet artifacts/longxin-migrator/Longxin.Migrator.dll --help
 版本 10 使用 `Template/longxin-index.html` 作为默认首页模板。五个业务栏目分别绑定
 `product.html`、`news.html`、`blog.html`、`customer-cases.html`、`download-center.html`。
 沿用原有静态网址，模板文件仍在原位置。请在首页模板、栏目模板中维护这六页。
-版本 12 把五个产品分类、3D 管材和关于我们共 7 个页面转成原生栏目模板。
-后台新增 7 个「展示 · …」栏目，仅用于生成页面。产品仍在「网站内容 → 产品」维护，
-分类仍由产品的分类字段决定。标准站点保留 13 个独立文件模板。
+### 版本 13 独立发布插件
 
-产品变更会生成产品总览、首页、其余四个业务栏目及 7 个展示栏目。
-新闻、博客联动首页，案例联动产品总览。展示模板直接引用的博客、案例也会联动对应页面。
-同站升级保留已有额外目标，跨站恢复按新站栏目 ID 重建标准目标，额外目标需重新核对。
-连续修改同一条内容时先等生成队列结束，避免官方队列合并执行中的任务。
+[升级、回退和回归验证](../../docs/refactor/17-独立发布插件.md)
+
+标准站点保留产品、新闻、博客、客户案例和下载资料五个业务栏目。五个产品分类、3D 管材和
+关于我们使用独立文件模板。产品只在「网站内容 → 产品」维护，分类由分类字段决定。
+七个页面保留原有网址，计入全站 20 个独立文件模板。
+
+迁移工具随构建带上 `plugins/Longxin.Publishing` 的程序集和包说明，首次导入、恢复与自动升级时
+安装插件。本地使用运行目录的 `plugins/Longxin.Publishing`，自动将本地配置的
+`IsDisablePlugins` 改为 `false`。容器使用 `wwwroot/sitefiles/plugins/Longxin.Publishing` 和启动参数。
+如原来禁用了插件且存在其他插件，请先核对其来源和用途。不要只复制迁移工具的主 DLL。
+
+版本 12 升级前检查每个展示栏目的实际绑定、子栏目、正常内容及回收站记录。
+有冲突时升级停止，先备份并将误录的内容转移到业务栏目。仅解除旧展示栏目的生成关联，
+保留其他自定义生成目标。跨站恢复按新站 ID 重建标准联动，请另行核对额外目标。
+
+插件通过 `IPluginConfigureServices` 扩展 `ICreateManager`，仅处理已升级的受管站点及其业务栏目。
+产品变更会生成产品总览、首页、其余四个业务栏目和上述七页；新闻、博客联动首页，
+案例联动产品总览。七个文件模板中的推荐按引用的业务栏目更新。
+页面渲染仍由 SSCMS 负责，手动整站生成使用官方流程。
+插件在同一站点合并待发布项，生成期间再次保存会补生成。后台生成状态显示「业务内容及关联页面」。
+异常最多尝试三次，失败后检查日志并修复模板，下次修改或重启时重试。
+`wwwroot/sitefiles/.longxin-publishing/*.pending` 只保存待处理编号，随站点持久化。保持单实例部署。
 
 版本 12 取消原站产品、新闻、博客、案例的四个独立详情模板和对应旧网址，
 清理带迁移标记的旧新闻跳转和详情工作副本。导入仍从原始素材提取正文。
@@ -210,8 +226,12 @@ dotnet ../longxin-migrator/Longxin.Migrator.dll --template=../longxin-business-t
 
 ## 验证
 
-版本 12 在发布迁移工具后运行 `python tools/longxin/native_menu_audit.py`，
+版本 13 在发布迁移工具后运行 `python tools/longxin/native_menu_audit.py`，
 验证分类切换、自动发布、旧网址 404、菜单和询价预填。按顺序执行，避免占用同一端口。
+使用未改动的版本 12 样本站 `artifacts/longxin-v12/runtime` 时，可运行
+`python tools/longxin/native_plugin_audit.py` 验证升级保护、连续保存、重启、排序、重试和删除。
+容器测试先执行 `docker build -t longxin-cms:v13-check .`，再运行
+`python tools/longxin/native_container_audit.py`。
 其余检查沿用 [P8 隔离回归流程](../../docs/refactor/16-全站回归验收.md)。
 该流程覆盖五类栏目、真实编辑器、导入与恢复、容器重启及桌面和移动端页面。
 历史统一详情包包含一条额外的案例测试正文，只用于验证兼容性，请勿直接用于上线。

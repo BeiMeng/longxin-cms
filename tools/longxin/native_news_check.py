@@ -42,17 +42,17 @@ def prepare(root):
     return runtime, project / 'bin/Release/net8.0'
 
 
-def copy_runtime(root):
-    config = json.loads((SOURCE / 'sscms.json').read_text(encoding='utf-8-sig'))
+def copy_runtime(root, source=SOURCE):
+    config = json.loads((source / 'sscms.json').read_text(encoding='utf-8-sig'))
     if any(k.upper().startswith(('SSCMS_', 'DATABASE__', 'REDIS__')) for k in os.environ):
         raise ValueError('请移除可能覆盖本地数据库的环境变量后重试')
     if (config['Database']['ConnectionString'] != 'Data Source=~/database.sqlite;Version=3;'
             or config['Redis']['ConnectionString']):
         raise ValueError('仅支持本地独立 SQLite 配置')
     runtime = root / 'runtime'
-    shutil.copytree(SOURCE, runtime, ignore=shutil.ignore_patterns(
+    shutil.copytree(source, runtime, ignore=shutil.ignore_patterns(
         'database.sqlite*', '*.log', 'backups', '.admin-check-session.json'))
-    with closing(sqlite3.connect((SOURCE / 'database.sqlite').as_uri() + '?mode=ro',
+    with closing(sqlite3.connect((source / 'database.sqlite').as_uri() + '?mode=ro',
                                  uri=True)) as origin, closing(sqlite3.connect(
                                      runtime / 'database.sqlite')) as db:
         origin.backup(db)

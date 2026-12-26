@@ -38,6 +38,7 @@ namespace Longxin.Migration
                 site = await _db.SiteRepository.GetAsync(id);
             }
             var repo = await _db.ContentRepository.GetRepositoryAsync(site.TableName);
+            await NativePublishing.CheckDisplaysAsync(_db, site);
             var oldRecords = await repo.GetAllAsync(Q.Where(nameof(Content.SiteId), site.Id));
             if (!site.Get<bool>("LongxinManaged") && oldRecords.Count > 0) throw new InvalidOperationException("只能导入空站点或已有龙鑫站点");
             var oldChannels = await _db.ChannelRepository.GetChannelsAsync(site.Id);
@@ -376,7 +377,7 @@ namespace Longxin.Migration
             }
         }
 
-        private const int TemplateVersion = 12;
+        private const int TemplateVersion = 13;
         private const string VersionKey = "LongxinTemplateVersion";
 
         private static async Task CheckTemplatesAsync(string root)
@@ -394,6 +395,8 @@ namespace Longxin.Migration
         {
             if (unifiedDetails)
             {
+                await NativePublishing.CheckDisplaysAsync(_db, site);
+                InstallPublishing();
                 await UpgradeTemplatesAsync(site);
                 await NativePublishing.ApplyAsync(_db, _paths, site, restoring);
                 await RetireAliasesAsync(site);
@@ -418,6 +421,8 @@ namespace Longxin.Migration
                 if (!site.Get<bool>("LongxinUnifiedDetails"))
                     throw new InvalidOperationException($"站点 {id} 仍使用旧模型，请先完成统一详情迁移");
                 var version = site.Get<int>(VersionKey);
+                await NativePublishing.CheckDisplaysAsync(_db, site);
+                if (version == TemplateVersion) InstallPublishing();
                 if (version >= TemplateVersion)
                     await CheckTemplatesAsync(await _paths.GetSitePathAsync(site));
                 var added = await NativeEditorFields.ApplyAsync(_db, site);

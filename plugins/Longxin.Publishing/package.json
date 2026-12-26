@@ -1,0 +1,10 @@
+{
+  "publisher": "Longxin",
+  "name": "Publishing",
+  "displayName": "龙鑫关联页面发布",
+  "version": "13.0.0",
+  "description": "业务内容变更后自动更新分类、菜单和推荐页面",
+  "main": "Longxin.Publishing.dll",
+  "output": ".",
+  "engines": { "sscms": "^7.4.0" }
+}

@@ -40,6 +40,7 @@ internal static class Program
             if (string.IsNullOrWhiteSpace(settings.DatabaseConnectionString))
                 throw new InvalidOperationException("未找到站点数据库连接配置");
 
+            services.AddLogging();
             services.AddSingleton<IConfiguration>(config);
             services.AddCache(settings.Redis.ConnectionString);
             services.AddRepositories(new[] { typeof(IDatabaseManager).Assembly, typeof(DatabaseManager).Assembly });

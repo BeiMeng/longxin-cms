@@ -8,6 +8,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../../src/SSCMS.Core/SSCMS.Core.csproj" />
+    <ProjectReference Include="../../../plugins/Longxin.Publishing/Longxin.Publishing.csproj" />
     <Compile Include="../Native*.cs" />
     <EmbeddedResource Include="../longxin.css;../longxin.js" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="../templates/*.html" LogicalName="%(Filename)%(Extension)" />

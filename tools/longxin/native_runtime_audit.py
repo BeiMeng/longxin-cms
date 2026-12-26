@@ -1,4 +1,4 @@
-"""对照官方与项目运行程序集，验证版本 12 的五类栏目配置。"""
+"""对照官方与项目运行程序集，验证版本 13 的五类栏目配置。"""
 import argparse
 import json
 import shutil

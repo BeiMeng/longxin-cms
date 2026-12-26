@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from native_news_check import ART, copy_runtime
 
 OUT = ART / 'native-container-report'
-IMAGE = 'longxin-cms:p8-check'
+IMAGE = 'longxin-cms:v13-check'
 
 
 def docker(*args, env=None):
@@ -110,6 +110,10 @@ def main():
                      env=dict(os.environ, SSCMS_SECURITY_KEY=key))
         try:
             ready(cid)
+            assert (www / 'sitefiles/plugins/Longxin.Publishing/Longxin.Publishing.dll').is_file()
+            with closing(sqlite3.connect(dbfile)) as db:
+                assert db.execute('select count(*) from siteserver_Channel where SiteId=1').fetchone() == (6,)
+                product, = db.execute("select Id from siteserver_Channel where IndexName='lx-business-product'").fetchone()
             paths = sorted((www / 'Template').glob('longxin-*.html'))
             assert len(paths) == 26
             pages = [p.name[8:] for p in paths] + details
@@ -119,6 +123,20 @@ def main():
             base = ready(cid)
             assert stamps == [(www / name).stat().st_mtime_ns for name in pages]
             print(f'容器重启后 {len(pages)} 个文件时间戳一致', flush=True)
+            # 模拟发布期间进程中断，验证下次容器启动会重建未完成的分类页。
+            docker('stop', cid)
+            pending = www / 'sitefiles/.longxin-publishing/1.pending'
+            pending.write_text(json.dumps([dict(ChannelId=product, ContentId=0)]), encoding='utf8')
+            tube = www / 'tube-metal-laser-cutting-machine.html'
+            tube.unlink()
+            docker('start', cid)
+            base = ready(cid)
+            for _ in range(240):
+                if not pending.exists():
+                    break
+                time.sleep(.5)
+            assert not pending.exists() and 'LX-F16' in tube.read_text(encoding='utf8')
+            print('容器重启补生成通过', flush=True)
             results = browse(base, pages)
         finally:
             docker('rm', '-f', cid)
@@ -126,7 +144,7 @@ def main():
             assert db.execute('pragma integrity_check').fetchone() == ('ok',)
             state, = db.execute('select ExtendValues from siteserver_Site where Id=1').fetchone()
             version = {k.lower(): v for k, v in json.loads(state).items()}['longxintemplateversion']
-            assert int(version) == 12
+            assert int(version) == 13
         report.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf8')
         assert all(row['ok'] for row in results), '请检查容器页面报告'
 

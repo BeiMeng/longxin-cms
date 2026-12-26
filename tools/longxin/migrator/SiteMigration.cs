@@ -14,19 +14,21 @@ internal sealed partial class SiteMigration
     private readonly ICreateManager _create;
     private readonly ICacheManager _cache;
     private readonly Options _options;
+    private readonly ISettingsManager _settings;
     private int _siteId;
     private bool _update => _options.Update;
     private string _package => _options.Package;
     private string _templateDirectory => _options.Input;
 
     public SiteMigration(IDatabaseManager db, IPathManager paths, ICreateManager create,
-        ICacheManager cache, Options options)
+        ICacheManager cache, Options options, ISettingsManager settings)
     {
         _db = db;
         _paths = paths;
         _create = create;
         _cache = cache;
         _options = options;
+        _settings = settings;
         _siteId = options.SiteId;
     }
 

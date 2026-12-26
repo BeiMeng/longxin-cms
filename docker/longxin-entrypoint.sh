@@ -15,4 +15,7 @@ if [ "${LONGXIN_AUTO_UPGRADE:-1}" = "1" ]; then
     fi
 fi
 
+if [ -s wwwroot/sitefiles/plugins/Longxin.Publishing/Longxin.Publishing.dll ]; then
+    set -- "$@" --IsDisablePlugins=false
+fi
 exec dotnet SSCMS.Web.dll "$@"

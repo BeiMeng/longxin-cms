@@ -5,9 +5,11 @@ COPY ["src/SSCMS.Web/SSCMS.Web.csproj", "src/SSCMS.Web/"]
 COPY ["src/SSCMS.Core/SSCMS.Core.csproj", "src/SSCMS.Core/"]
 COPY ["src/SSCMS/SSCMS.csproj", "src/SSCMS/"]
 RUN dotnet restore "src/SSCMS.Web/SSCMS.Web.csproj"
+COPY ["plugins/Longxin.Publishing/Longxin.Publishing.csproj", "plugins/Longxin.Publishing/"]
 COPY ["tools/longxin/migrator/Longxin.Migrator.csproj", "tools/longxin/migrator/"]
 RUN dotnet restore "tools/longxin/migrator/Longxin.Migrator.csproj"
 COPY src/ ./src/
+COPY plugins/Longxin.Publishing/ ./plugins/Longxin.Publishing/
 COPY tools/longxin/migrator/*.cs ./tools/longxin/migrator/
 COPY tools/longxin/longxin.css tools/longxin/longxin.js ./tools/longxin/
 COPY tools/longxin/NativeEditorFields.cs tools/longxin/NativeListTemplates.cs tools/longxin/NativeCatalog.cs tools/longxin/NativePublishing.cs ./tools/longxin/

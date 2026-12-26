@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Datory;
+using Longxin.Publishing;
 using SSCMS.Enums;
 using SSCMS.Models;
 using SSCMS.Services;
@@ -22,28 +24,33 @@ namespace Longxin.Migration
             ["download"] = "download-center.html"
         };
 
-        // 展示栏目只绑定模板，产品仍由原产品栏目统一维护。
-        private static readonly Dictionary<string, string> Displays = new()
-        {
-            ["tube"] = "管材", ["sheet"] = "板材", ["profile"] = "型材",
-            ["combined"] = "板管一体", ["welding"] = "手持焊接",
-            ["3d"] = "3D 管材", ["about"] = "关于我们"
-        };
-
-        private static readonly Dictionary<string, string> DisplayPages =
-            LongxinProductMenu.Categories.ToDictionary(c => c.Key, c => c.Page);
-
-        static NativePublishing()
-        {
-            DisplayPages.Add("3d", "3d-tube-laser-cutting-machine.html");
-            DisplayPages.Add("about", "about-us.html");
-        }
-
         public static bool IsManaged(string page) =>
-            page == Home || Lists.ContainsValue(page) || DisplayPages.ContainsValue(page);
+            page == Home || Lists.ContainsValue(page) || DisplayPages.ByKey.Values.Contains(page);
 
         public static TemplateType TargetType(string page) => page == Home
             ? TemplateType.IndexPageTemplate : TemplateType.ChannelTemplate;
+
+        // 在导入、升级和恢复路径均先校验整组栏目，避免误删用户内容及子栏目。
+        public static async Task CheckDisplaysAsync(IDatabaseManager db, Site site)
+        {
+            var all = await db.ChannelRepository.GetChannelsAsync(site.Id);
+            foreach (var (key, page) in DisplayPages.ByKey)
+            {
+                var c = all.SingleOrDefault(x => x.IndexName == "lonx-display-" + key);
+                if (c == null) continue;
+                var t = await db.TemplateRepository.GetAsync(c.ChannelTemplateId);
+                if (c.ParentId != site.Id || c.ChildrenCount != 0 || all.Any(x => x.ParentId == c.Id)
+                    || Output(c.FilePath) != page || t == null || t.SiteId != site.Id
+                    || t.TemplateName != "LONX · " + page || t.RelatedFileName != "longxin-" + page
+                    || t.DefaultTemplate || all.Any(x => x.Id != c.Id && x.ChannelTemplateId == t.Id))
+                    throw new InvalidDataException($"展示栏目绑定或层级已改变，保留并停止升级：{c.ChannelName}");
+                var table = db.ChannelRepository.GetTableName(site, c);
+                var repo = await db.ContentRepository.GetRepositoryAsync(table);
+                if (await repo.CountAsync(Q.Where(nameof(Content.SiteId), site.Id)
+                    .WhereIn(nameof(Content.ChannelId), new[] { c.Id, -c.Id })) > 0)
+                    throw new InvalidDataException($"展示栏目含内容或回收站记录，请先迁移：{c.ChannelName}");
+            }
+        }
 
         public static string Targets(string kind, int siteId, IReadOnlyDictionary<string, int> ids,
             string existing)
@@ -75,7 +82,7 @@ namespace Longxin.Migration
             var ids = channels.ToDictionary(x => x.Key, x => x.Value.Id);
             var bindings = new Dictionary<string, Template>();
             // 先检查六个入口，避免覆盖其他栏目或文件页的输出。
-            foreach (var page in Lists.Values.Concat(DisplayPages.Values).Prepend(Home))
+            foreach (var page in Lists.Values.Concat(DisplayPages.ByKey.Values).Prepend(Home))
             {
                 var t = templates.SingleOrDefault(x => x.TemplateName == "LONX · " + page);
                 var source = "longxin-" + page;
@@ -106,7 +113,7 @@ namespace Longxin.Migration
                     throw new InvalidDataException($"请核对栏目模板和生成路径 {c.IndexName}");
             }
 
-            foreach (var (key, page) in DisplayPages)
+            foreach (var (key, page) in DisplayPages.ByKey)
             {
                 var c = all.SingleOrDefault(x => x.IndexName == "lonx-display-" + key);
                 if (all.Any(x => Output(x.FilePath) == page && x.Id != c?.Id) ||
@@ -127,38 +134,27 @@ namespace Longxin.Migration
             }
             if (!home.DefaultTemplate) await repo.SetDefaultAsync(home.Id);
 
-            var linkedDisplays = new Dictionary<string, List<int>>();
-            foreach (var (key, page) in DisplayPages)
+            var retired = all.Where(c => DisplayPages.ByKey.Keys.Any(k =>
+                c.IndexName == "lonx-display-" + k)).Select(c => c.Id).ToHashSet();
+            foreach (var page in DisplayPages.ByKey.Values)
             {
-                var index = "lonx-display-" + key;
-                var c = all.SingleOrDefault(x => x.IndexName == index);
                 var template = bindings[page];
-                if (template.TemplateType == TemplateType.FileTemplate)
-                {
-                    template.TemplateType = TemplateType.ChannelTemplate;
-                    template.CreatedFileFullName = Home;
-                    await repo.UpdateAsync(template);
-                }
-                if (c == null)
-                {
-                    var id = await db.ChannelRepository.InsertAsync(site.Id, site.Id,
-                        "展示 · " + Displays[key], index, "", template.Id, 0);
-                    c = await db.ChannelRepository.GetAsync(id);
-                }
-                c.ChannelTemplateId = template.Id;
-                c.FilePath = page;
-                await db.ChannelRepository.UpdateAsync(c);
-
-                var html = await paths.GetTemplateContentAsync(site, template);
-                foreach (var kind in Lists.Keys)
-                {
-                    if (kind != "product" && !html.Contains($"channelIndex=\"lx-business-{kind}\""))
-                        continue;
-                    if (!linkedDisplays.TryGetValue(kind, out var targets))
-                        linkedDisplays[kind] = targets = new List<int>();
-                    targets.Add(c.Id);
-                }
+                if (template.TemplateType == TemplateType.FileTemplate) continue;
+                template.TemplateType = TemplateType.FileTemplate;
+                template.CreatedFileFullName = page;
+                await repo.UpdateAsync(template);
             }
+
+            // 先解除所有指向展示栏目的联动，保留其他自定义生成目标。
+            foreach (var c in all.Where(c => !retired.Contains(c.Id)))
+            {
+                var previous = ListUtils.GetIntList(c.CreateChannelIdsIfContentChanged);
+                if (!previous.Any(retired.Contains)) continue;
+                c.CreateChannelIdsIfContentChanged = ListUtils.ToString(previous.Except(retired).ToList());
+                await db.ChannelRepository.UpdateAsync(c);
+            }
+            foreach (var id in retired)
+                await db.ChannelRepository.DeleteAsync(site, id, 0);
 
             foreach (var (kind, page) in Lists)
             {
@@ -176,10 +172,6 @@ namespace Longxin.Migration
                 // 导入包记录的是源站栏目 ID，恢复时只使用新站实际 ID。
                 c.CreateChannelIdsIfContentChanged = Targets(kind, site.Id, ids,
                     restoring ? null : c.CreateChannelIdsIfContentChanged);
-                if (linkedDisplays.TryGetValue(kind, out var displays))
-                    c.CreateChannelIdsIfContentChanged = ListUtils.ToString(
-                        ListUtils.GetIntList(c.CreateChannelIdsIfContentChanged)
-                            .Concat(displays).Distinct().ToList());
                 await db.ChannelRepository.UpdateAsync(c);
             }
         }

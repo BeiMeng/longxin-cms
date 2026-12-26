@@ -1,5 +1,9 @@
 using System.Collections.Generic;
 using Longxin.Migration;
+using Longxin.Publishing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using SSCMS.Services;
 using SSCMS.Enums;
 using Xunit;
 
@@ -13,16 +17,29 @@ namespace SSCMS.Core.Tests.Utils
         };
 
         [Fact]
-        public void DisplayPagesUseChannelTemplatesAndExcludeOldDetail()
+        public void RecognizesVersion12BindingsAndExcludesRetiredDetail()
         {
-            foreach (var (_, _, page) in LongxinProductMenu.Categories)
+            Assert.Equal(7, DisplayPages.ByKey.Count);
+            foreach (var (key, _, page) in LongxinProductMenu.Categories)
             {
+                Assert.Equal(page, DisplayPages.ByKey[key]);
                 Assert.True(NativePublishing.IsManaged(page));
                 Assert.Equal(TemplateType.ChannelTemplate, NativePublishing.TargetType(page));
             }
             Assert.True(NativePublishing.IsManaged("about-us.html"));
             Assert.True(NativePublishing.IsManaged("3d-tube-laser-cutting-machine.html"));
             Assert.False(NativePublishing.IsManaged("products-lx-f16.html"));
+        }
+
+        [Fact]
+        public void PluginRegistersScopedPublisherAndOneStartupRecoveryService()
+        {
+            var services = new ServiceCollection();
+            services.AddScoped<ICreateManager, SSCMS.Core.Services.CreateManager>();
+            new PublishingPlugin().ConfigureServices(services);
+            Assert.Single(services, d => d.ServiceType == typeof(IHostedService));
+            Assert.Single(services, d => d.ServiceType == typeof(ICreateManager)
+                && d.Lifetime == ServiceLifetime.Scoped && d.ImplementationFactory != null);
         }
 
         [Theory]

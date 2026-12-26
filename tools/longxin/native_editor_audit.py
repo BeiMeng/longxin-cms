@@ -60,15 +60,12 @@ def verify_bindings(db, channels):
     ids = dict(channels, home=1)
     rows = db.execute("select Id,TemplateType,RelatedFileName,CreatedFileFullName,DefaultTemplate "
                       "from siteserver_Template where SiteId=1 order by Id").fetchall()
-    assert sum(t[1] == 'FileTemplate' for t in rows) == 13
+    assert sum(t[1] == 'FileTemplate' for t in rows) == 20
     home, = [t for t in rows if t[1] == 'IndexPageTemplate' and t[4]]
     assert home[2:4] == ('Template/longxin-index.html', '@/index.html')
-    displays = dict(db.execute("select c.Id,c.FilePath from siteserver_Channel c "
-                               "join siteserver_Template t on c.ChannelTemplateId=t.Id "
-                               "where c.SiteId=1 and c.IndexName like 'lonx-display-%' "
-                               "and t.TemplateType='ChannelTemplate' and t.RelatedFileName='longxin-'||c.FilePath"))
-    assert len(displays) == len(set(displays.values())) == 7
-    assert PAGES['product'] in displays.values()
+    assert db.execute("select count(*) from siteserver_Channel where SiteId=1").fetchone() == (6,)
+    assert db.execute("select ChildrenCount from siteserver_Channel where Id=1").fetchone() == (5,)
+    assert not db.execute("select Id from siteserver_Channel where IndexName like 'lonx-display-%'").fetchall()
     settings = {}
     for kind, page in LISTS.items():
         path, template, raw = db.execute(
@@ -80,9 +77,7 @@ def verify_bindings(db, channels):
         assert cfg['isCreateChannelIfContentChanged']
         linked = cfg.get('createChannelIdsIfContentChanged') or ''
         targets = set(map(int, filter(None, linked.split(','))))
-        assert targets - displays.keys() == {ids[k] for k in LINKS[kind]}
-        if kind == 'product':
-            assert displays.keys() <= targets
+        assert targets == {ids[k] for k in LINKS[kind]}
         settings[kind] = (path, template, linked)
     return rows, settings
 
@@ -109,6 +104,11 @@ def exercise(api, db, table, channel, kind, www, rapid):
         action = 'update' if item else 'insert'
         linked = [www / ('index.html' if k == 'home' else LISTS[k]) for k in [kind, *LINKS[kind]]]
         if kind == 'product':
+            linked.append(www / PAGES['product'])
+        if kind == 'case':
+            linked.extend(www / p for p in ('about-us.html', '3d-tube-laser-cutting-machine.html',
+                                            PAGES['product']))
+        if kind == 'blog':
             linked.append(www / PAGES['product'])
         previous = {p: p.stat().st_mtime_ns for p in linked}
         result = api('cms/editor/actions/' + action, {
